@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Autocobro{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static('css/cobro-nuevo.css') }}">{% endblock %}
+{% block content %}
+{% set en_marco = (estado_peticion.embebido | default(false)) if estado_peticion else false %}
+{% if not en_marco %}<h1>Autocobro</h1>{% endif %}
+<p class="cn-ayuda">Cobros programados a una tarjeta que el cliente registra él mismo en una liga. Tú defines el plan; él lee las condiciones y las acepta. La tarjeta nunca pasa por aquí.</p>
+
+{% if ok %}<div class="card" role="status">{{ oks[ok] }}</div>{% endif %}
+{% if err %}<div class="error" role="alert">{{ errores.get(err, errores['interno']) }}</div>{% endif %}
+
+{# La liga recién generada. El token no se puede volver a leer: si esta página se cierra sin copiarla, se genera otra. #}
+{% if liga %}
+<section class="card cn-listo" aria-labelledby="ac-liga-t" data-cn-listo>
+  <h2 id="ac-liga-t">Liga lista</h2>
+  <p class="cn-resumen"><strong>{{ liga.concepto }}</strong><br><span class="u-c-text-muted">{{ liga.phone }}</span></p>
+  <label for="ac-liga">Liga de autocobro (vence en 72 horas, un solo uso)</label>
+  <input type="text" id="ac-liga" class="cn-liga" readonly value="{{ liga.url }}">
+  <div class="cn-acciones">
+    <button type="button" class="btn-sm" data-cn-copiar="{{ liga.url }}"
+            data-cn-aviso="/planes-autocobro/{{ liga.plan_id }}/liga-copiada" data-cn-texto="Copiar liga">Copiar liga</button>
+    <button type="button" class="btn-sm" data-cn-copiar="{{ liga.mensaje }}"
+            data-cn-aviso="/planes-autocobro/{{ liga.plan_id }}/liga-copiada" data-cn-texto="Copiar mensaje">Copiar mensaje</button>
+    <form method="post" action="/planes-autocobro/{{ liga.plan_id }}/enviar" class="ac-en-linea"> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+      <button type="submit" class="btn-sm">Enviar por WhatsApp</button>
+    </form>
+  </div>
+  <p class="cn-ayuda">Esta liga se muestra una sola vez. «Enviar por WhatsApp» genera una liga nueva y la manda (solo si el cliente te escribió en las últimas 24 h); la de arriba deja de servir.</p>
+</section>
+{% endif %}
+
+<form method="post" action="/planes-autocobro" class="card cn-form" data-cn-form novalidate> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+  <h2>{% if liga %}Otro plan{% else %}Nuevo plan de autocobro{% endif %}</h2>
+
+  <fieldset class="cn-cliente">
+    <legend>Cliente</legend>
+    <label for="cn-buscar">Buscar por nombre o teléfono</label>
+    <input type="text" id="cn-buscar" autocomplete="off" inputmode="search"
+           placeholder="Ana López o 55 1234 5678" data-cn-buscar
+           aria-controls="cn-resultados" aria-describedby="cn-estado">
+    <p id="cn-estado" class="cn-ayuda" role="status" aria-live="polite" data-cn-estado></p>
+    <ul id="cn-resultados" class="cn-resultados" data-cn-resultados hidden></ul>
+    <div class="cn-elegido" data-cn-elegido>
+      <div class="cn-campos">
+        <div>
+          <label for="cn-phone">Teléfono (WhatsApp)</label>
+          <input type="tel" id="cn-phone" name="phone" inputmode="tel" autocomplete="off"
+                 value="{{ form.get('phone', '') }}" required data-cn-phone>
+        </div>
+        <div>
+          <label for="cn-name">Nombre <span data-cn-nombre-nota>{% if form.get('name') %}(cliente nuevo){% endif %}</span></label>
+          <input type="text" id="cn-name" name="name" maxlength="200" autocomplete="off"
+                 value="{{ form.get('name', '') }}" data-cn-name>
+        </div>
+      </div>
+      <button type="button" class="btn-sm" data-cn-cambiar>Cambiar cliente</button>
+    </div>
+    <button type="button" class="btn-sm" data-cn-nuevo hidden>Registrar cliente nuevo</button>
+  </fieldset>
+
+  <label for="cn-concepto">Servicio (lo ve el cliente)</label>
+  <input type="text" id="cn-concepto" name="concepto" maxlength="300" required
+         value="{{ form.get('concepto', '') }}" placeholder="Regularización de vehículo, pago en parcialidades">
+
+  <div class="cn-campos">
+    <div>
+      <label for="ac-monto">Monto por cargo (pesos)</label>
+      <input type="text" id="ac-monto" name="monto" required inputmode="decimal"
+             value="{{ form.get('monto', '') }}" placeholder="1,500.00">
+    </div>
+    <div>
+      <label for="ac-total">Monto total a cobrar (pesos)</label>
+      <input type="text" id="ac-total" name="total" required inputmode="decimal"
+             value="{{ form.get('total', '') }}" placeholder="9,000.00">
+    </div>
+  </div>
+  <p class="cn-ayuda">El cobro termina solo al cubrir el total. Más adelante podrás bajar el monto por cargo o mover el día; subirlos exige que el cliente acepte otra vez.</p>
+
+  <div class="cn-campos">
+    <div>
+      <label for="ac-periodicidad">Cada</label>
+      <select id="ac-periodicidad" name="periodicidad">
+        <option value="mensual" {% if form.get('periodicidad', 'mensual') == 'mensual' %}selected{% endif %}>Mes</option>
+        <option value="quincenal" {% if form.get('periodicidad') == 'quincenal' %}selected{% endif %}>Quincena</option>
+      </select>
+    </div>
+    <div>
+      <label for="ac-dia">Día de cobro (1 a 28)</label>
+      <input type="text" id="ac-dia" name="dia" required inputmode="numeric" maxlength="2"
+             value="{{ form.get('dia', '') }}" placeholder="15">
+    </div>
+    <div>
+      <label for="ac-inicio">Primer cobro desde</label>
+      <input type="date" id="ac-inicio" name="inicio" required min="{{ hoy }}" value="{{ form.get('inicio', '') }}">
+    </div>
+  </div>
+
+  <button type="submit" class="cn-enviar" data-cn-enviar>Generar liga</button>
+</form>
+
+<section class="card" aria-labelledby="ac-lista-t">
+  <h2 id="ac-lista-t">{% if es_admin %}Planes de la oficina{% else %}Mis planes{% endif %}</h2>
+  {% if filas %}
+  <ul class="cn-lista">
+    {% for f in filas %}
+    {% set p = f.plan %}
+    <li class="tile">
+      <div class="cn-fila">
+        {% if p.estado == 'activo' %}<span class="badge cerrado">Activo</span>
+        {% elif p.estado == 'esperando_cliente' %}<span class="badge tomado">Esperando al cliente</span>
+        {% elif p.estado == 'requiere_accion' %}<span class="badge caducada">Requiere acción</span>
+        {% elif p.estado == 'completado' %}<span class="badge cerrado">✓ Completado</span>
+        {% else %}<span class="badge asignada">{{ p.estado|replace('_', ' ')|capitalize }}</span>{% endif %}
+        <strong>{{ formato_monto(p.monto_centavos) }}</strong> × {{ f.cargos }}
+        · {{ formato_monto(p.monto_total_centavos) }} en total
+      </div>
+      <div>{{ p.concepto }}</div>
+      <div class="u-c-text-muted u-fs-0_85rem">
+        {{ f.cliente.name or 'Sin nombre' }} · {{ p.phone }}
+        · {{ 'cada quincena' if p.periodicidad == 'quincenal' else 'cada mes' }}, día {{ p.dia_cobro }}
+        {% if p.fecha_inicio %}· desde {{ p.fecha_inicio.strftime('%d/%m/%Y') }}{% endif %}
+        {% if f.consentimiento %}· aceptado {{ f.consentimiento.aceptado_at|local }}{% endif %}
+        {% if es_admin %}· {{ p.creado_por }}{% endif %}
+      </div>
+      <div class="cn-acciones">
+        {% if f.puede_ligar %}
+        <form method="post" action="/planes-autocobro/{{ p.id }}/enviar" class="ac-en-linea"> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}<button type="submit" class="btn-sm">Enviar liga por WhatsApp</button></form>
+        <form method="post" action="/planes-autocobro/{{ p.id }}/liga" class="ac-en-linea"> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}<button type="submit" class="btn-sm">Liga nueva para copiar</button></form>
+        {% endif %}
+        {% if p.estado in ('activo', 'requiere_accion') %}
+        <form method="post" action="/planes-autocobro/{{ p.id }}/pausar" class="ac-en-linea"> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}<button type="submit" class="btn-sm">Pausar</button></form>
+        {% elif p.estado == 'pausado' %}
+        <form method="post" action="/planes-autocobro/{{ p.id }}/reanudar" class="ac-en-linea"> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}<button type="submit" class="btn-sm">Reanudar</button></form>
+        {% endif %}
+        {% if f.puede_cancelar %}
+        <form method="post" action="/planes-autocobro/{{ p.id }}/cancelar" class="ac-en-linea" {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+              data-confirm="¿Cancelar este plan? Se cierra el mandato y no se cobrará nada más."> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}<button type="submit" class="btn-sm">Cancelar</button></form>
+        {% endif %}
+      </div>
+      {% if f.con_tarjeta and f.consentimiento %}
+      <details>
+        <summary>Ajustar dentro de lo aceptado</summary>
+        <form method="post" action="/planes-autocobro/{{ p.id }}/ajustar" class="cn-form"> {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+          <label for="aj-monto-{{ p.id }}">Nuevo monto por cargo (máximo {{ formato_monto(f.consentimiento.tope_cargo_centavos) }})</label>
+          <input type="text" id="aj-monto-{{ p.id }}" name="monto" inputmode="decimal" placeholder="{{ formato_monto(p.monto_centavos) }}">
+          <label for="aj-dia-{{ p.id }}">Nuevo día de cobro (1 a 28)</label>
+          <input type="text" id="aj-dia-{{ p.id }}" name="dia" inputmode="numeric" maxlength="2" placeholder="{{ p.dia_cobro }}">
+          <p class="cn-ayuda">Para subir el monto, cancela y crea un plan nuevo.</p>
+          <button type="submit" class="btn-sm">Guardar</button>
+        </form>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="u-c-text-muted">Todavía no hay planes. El primero aparecerá aquí con su estado.</p>
+  {% endif %}
+</section>
+
+<script src="{{ static('js/cobro-nuevo.js') }}" defer></script>
+{% endblock %}

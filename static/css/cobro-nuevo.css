@@ -38,3 +38,4 @@
 /* `hidden` pierde contra los display de button/.btn-sm/label: sin esto el buscador y «Registrar» se quedaban a la vista. */
 .cn-form [hidden], .cn-resultados[hidden] { display: none !important; }
 .cn-elegido input[readonly] { background: var(--slate-50); color: var(--text-muted); }
+.ac-en-linea { display: inline; margin: 0; }
