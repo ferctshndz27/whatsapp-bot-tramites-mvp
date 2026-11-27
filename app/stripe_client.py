@@ -48,6 +48,10 @@ class RespuestaStripe:
     # agotado). El objeto PUDO haberse creado: solo el barrido de huérfanos
     # puede resolverlo, nunca un segundo POST sin la misma clave.
     indeterminado: bool = False
+    # Rechazo de tarjeta (402): el código del emisor y el PaymentIntent que Stripe SÍ creó. Sin el
+    # segundo, el reintento de un cobro recurrente abriría un segundo PaymentIntent.
+    error_decline: str | None = None
+    error_pi: str | None = None
 
 
 def _request(
@@ -121,6 +125,8 @@ def _request(
                 ok=False, http_status=r.status_code, request_id=request_id,
                 error_codigo=err.get("code") or err.get("type"),
                 error_mensaje=(err.get("message") or "")[:500],
+                error_decline=err.get("decline_code") or None,
+                error_pi=(err.get("payment_intent") or {}).get("id") or None,
                 cuerpo_recortado=r.text[:500],
                 # 5xx: Stripe pudo haber procesado antes de fallar. 409: la
                 # original sigue en vuelo. Ambos son "no sé", no "rechazado".
@@ -195,6 +201,31 @@ def crear_setup_intent(customer_id: str, metadata: dict, clave_idempotencia: str
         **_metadata_plana("metadata", metadata),
     }
     return _request("POST", "/v1/setup_intents", data=datos, clave_idempotencia=clave_idempotencia)
+
+
+def crear_payment_intent_off_session(
+    clave_idempotencia: str, monto_centavos: int, moneda: str, concepto: str,
+    customer_id: str, payment_method_id: str, metadata: dict,
+) -> RespuestaStripe:
+    """POST /v1/payment_intents: un cargo recurrente SIN el cliente presente, sobre la tarjeta que él
+    guardó con SetupIntent (`off_session` + `confirm`). Un rechazo del emisor llega como 402 con el
+    PaymentIntent dentro del error; ver `RespuestaStripe.error_pi`."""
+    datos = {
+        "amount": str(monto_centavos), "currency": moneda, "customer": customer_id,
+        "payment_method": payment_method_id, "off_session": "true", "confirm": "true",
+        "payment_method_types[0]": "card", "description": concepto[:250],
+        **_metadata_plana("metadata", metadata),
+    }
+    return _request("POST", "/v1/payment_intents", data=datos, clave_idempotencia=clave_idempotencia)
+
+
+def confirmar_payment_intent_off_session(
+    pi_id: str, payment_method_id: str, clave_idempotencia: str,
+) -> RespuestaStripe:
+    """Reintento de un cargo rechazado: confirma el MISMO PaymentIntent (un cobro, un instrumento)."""
+    datos = {"payment_method": payment_method_id, "off_session": "true"}
+    return _request("POST", f"/v1/payment_intents/{pi_id}/confirm", data=datos,
+                    clave_idempotencia=clave_idempotencia)
 
 
 def obtener_setup_intent(si_id: str) -> RespuestaStripe:
