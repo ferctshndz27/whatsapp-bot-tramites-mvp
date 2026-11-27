@@ -6,6 +6,9 @@
 *.db
 *.db-wal
 *.db-shm
+# Respaldos y copias de la base (tramites.db.pre-…bak, sus -wal/-shm): traen datos de clientes
+*.db.*
+*.db-*
 
 # Entorno virtual y caché de Python
 .venv/

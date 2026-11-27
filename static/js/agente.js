@@ -11,12 +11,6 @@ const post = (url, body) => fetch(url, {method:"POST",headers:{"Content-Type":"a
   .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status); return d; });
 
 const { dia, shapes } = joint;
-// textContent→innerHTML escapa < > &, pero NO las comillas, y varias de estas
-// interpolaciones caen DENTRO de un atributo (value="…", data-tool="…"): sin
-// escapar la comilla, un valor con " cierra el atributo y lo que siga se
-// interpreta como marcado. Es panel de admin, pero el descuido no se hereda.
-const esc = t => { const d = document.createElement("div"); d.textContent = t ?? "";
-  return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;"); };
 const graph = new dia.Graph({}, { cellNamespace: shapes });
 const paper = new dia.Paper({ el: document.getElementById("lienzo"), model: graph,
   width: "100%", height: Math.max(640, Math.round(window.innerHeight * .78)), cellViewNamespace: shapes, background: { color: "transparent" },
@@ -389,6 +383,16 @@ function guardarVarios(pares) {
 
 const guardar = (key, value) => guardarVarios([[key, value]]);
 
+// El marcado del panel y del probador vive en los <template> de agente.html:
+// aquí se clonan y sus [data-campo] se llenan con textContent. Ningún dato
+// entra como HTML, así que no hace falta escapar nada a mano.
+const clonar = id => document.getElementById(id).content.cloneNode(true);
+const campoDe = (raiz, nombre) => raiz.querySelector(`[data-campo="${nombre}"]`);
+function llenar(raiz, valores = {}) {
+  for (const [nombre, valor] of Object.entries(valores)) campoDe(raiz, nombre).textContent = valor;
+  return raiz;
+}
+
 function ocultarCorpus() {
   document.getElementById("bloque-corpus").hidden = true;
   document.getElementById("corpus-hr").hidden = true;
@@ -396,7 +400,7 @@ function ocultarCorpus() {
 
 function mostrarCorpus() {
   titulo.textContent = "Corpus informativo";
-  cuerpo.innerHTML = "";
+  cuerpo.replaceChildren();
   document.getElementById("bloque-corpus").hidden = false;
   document.getElementById("corpus-hr").hidden = false;
 }
@@ -411,7 +415,7 @@ function errPanel(msg) {
 function pintarSinonimos(servicio) {
   const cont = document.getElementById("lista-sinonimos");
   if (!cont) return;
-  cont.innerHTML = "";
+  cont.replaceChildren();
   if (!servicio.sinonimos.length) {
     const p = document.createElement("p"); p.className = "muted mini";
     p.textContent = "Sin sinónimos: este servicio solo empata por su nombre oficial.";
@@ -434,7 +438,7 @@ function pintarSinonimos(servicio) {
 function montarEditorSinonimos() {
   const sel = document.getElementById("f-servicio");
   if (!sel || !CATALOGO) return;
-  sel.innerHTML = "";
+  sel.replaceChildren();
   CATALOGO.servicios.forEach((s, i) => {
     const o = document.createElement("option"); o.value = String(i);
     o.textContent = `${s.nombre} · ${s.categoria}`; sel.append(o);
@@ -453,6 +457,15 @@ function montarEditorSinonimos() {
   pintarSinonimos(actual());
 }
 
+function cargarSinonimos() {
+  if (CATALOGO) return montarEditorSinonimos();
+  fetch("/agente/sinonimos", { credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => { CATALOGO = d; montarEditorSinonimos(); })
+    .catch(() => { const s = document.getElementById("f-servicio");
+                   if (s) s.replaceChildren(new Option("error al cargar")); });
+}
+
 // ---- Controles armados desde el descriptor del servidor -------------------
 // El tipo, las cotas, el paso y la ayuda de cada perilla los publica
 // agent_settings.CONFIG_EDITABLE. Antes estaban escritos aquí a mano (min="1"
@@ -460,32 +473,46 @@ function montarEditorSinonimos() {
 // acepta; ahora agregar una perilla no toca este archivo.
 
 function ayudaDe(p) {
-  return p.ayuda ? `<p class="muted mini">${esc(p.ayuda)}</p>` : "";
+  return p.ayuda ? llenar(clonar("tpl-ayuda"), { ayuda: p.ayuda }) : document.createDocumentFragment();
 }
 
 function campo(clave) {
-  const p = ESTADO.config[clave], id = "f-" + clave, out = id + "-out";
-  const comun = `id="${id}" data-clave="${clave}"`;
-  if (p.tipo === "texto")
-    return `<label for="${id}">${esc(p.etiqueta)}</label>
-      <input ${comun} maxlength="${esc(p.maximo)}" value="${esc(String(p.valor))}">` + ayudaDe(p);
-  if (p.tipo === "entero")
-    // Deslizador con su <output>: el valor se lee sin arrastrar, y el output
-    // es un live region nativo para lectores de pantalla.
-    return `<label for="${id}">${esc(p.etiqueta)} (${esc(p.minimo)}–${esc(p.maximo)}):
-        <output id="${out}">${esc(p.valor)}</output></label>
-      <input ${comun} type="range" min="${esc(p.minimo)}" max="${esc(p.maximo)}" step="${esc(p.paso)}"
-        value="${esc(p.valor)}">` + ayudaDe(p);
-  return `<label for="${id}">${esc(p.etiqueta)}${
-      p.unidad ? ` (${esc(p.unidad.trim())})` : ""}</label>
-    <input ${comun} type="number" min="${esc(p.minimo)}" max="${esc(p.maximo)}" step="${esc(p.paso)}"
-      value="${esc(p.valor)}">` + ayudaDe(p);
+  const p = ESTADO.config[clave], id = "f-" + clave;
+  const tipo = p.tipo === "texto" || p.tipo === "entero" ? p.tipo : "numero";
+  const frag = clonar("tpl-campo-" + tipo);
+  const etiqueta = campoDe(frag, "etiqueta"), control = campoDe(frag, "control");
+  etiqueta.htmlFor = id;
+  control.id = id;
+  control.dataset.clave = clave;
+  if (tipo === "texto") {
+    etiqueta.textContent = p.etiqueta;
+    control.setAttribute("maxlength", p.maximo);
+  } else {
+    control.setAttribute("min", p.minimo);
+    control.setAttribute("max", p.maximo);
+    control.setAttribute("step", p.paso);
+    if (tipo === "entero") {
+      const salida = campoDe(frag, "salida");
+      salida.id = id + "-out";
+      salida.textContent = p.valor;
+      etiqueta.prepend(`${p.etiqueta} (${p.minimo}–${p.maximo}): `);
+    } else {
+      etiqueta.textContent = p.unidad ? `${p.etiqueta} (${p.unidad.trim()})` : p.etiqueta;
+    }
+  }
+  // El valor va después de las cotas: un rango lo sanea contra el min/max que
+  // tenga en ese momento, y con los de fábrica (0–100) recortaría un 300.
+  control.setAttribute("value", p.valor);
+  frag.append(ayudaDe(p));
+  return frag;
 }
 
 function grupoCampos(claves, etiquetaBoton) {
-  return `<div class="panel-grupo">` + claves.map(campo).join("") +
-    `<p><button class="btn-mini primario" data-accion="guardar-grupo">${
-       etiquetaBoton || "Guardar"}</button></p></div>`;
+  const frag = clonar("tpl-grupo");
+  const grupo = frag.firstElementChild, pie = grupo.lastElementChild;
+  claves.forEach(clave => grupo.insertBefore(campo(clave), pie));
+  if (etiquetaBoton) campoDe(grupo, "boton").textContent = etiquetaBoton;
+  return frag;
 }
 
 window.guardarGrupo = function (boton) {
@@ -494,97 +521,91 @@ window.guardarGrupo = function (boton) {
   return guardarVarios(campos.map(el => [el.dataset.clave, el.value]));
 };
 
+function filaTool(t, c) {
+  const frag = llenar(clonar("tpl-tool"), { nombre: t.nombre, usos: t.usos, errores: t.errores });
+  const boton = campoDe(frag, "boton");
+  if (t.bloqueada) {
+    frag.firstElementChild.classList.add("bloqueada");
+    boton.remove();
+    return frag;
+  }
+  campoDe(frag, "candado").remove();
+  boton.dataset.tool = t.nombre;
+  boton.textContent = t.activa ? "Apagar" : "Encender";
+  const clave = t.nombre === "cotizar_servicio" ? "tool_cotizar_enabled" : "tool_folios_enabled";
+  boton.addEventListener("click", () => guardar(clave, c[clave].valor ? 0 : 1));
+  return frag;
+}
+
+function filaPerilla(clave, p) {
+  const frag = llenar(clonar("tpl-perilla"),
+    { etiqueta: p.etiqueta, estado: p.valor ? "encendida" : "apagada" });
+  campoDe(frag, "estado").after(ayudaDe(p));
+  const boton = campoDe(frag, "boton");
+  boton.dataset.perilla = clave;
+  boton.textContent = p.valor ? "Apagar" : "Encender";
+  boton.addEventListener("click", () => guardar(clave, p.valor ? 0 : 1));
+  return frag;
+}
+
 function panelNodo(n) {
   ocultarCorpus();
   titulo.textContent = n.nombre;
   const c = ESTADO.config;
-  let h = `<p class="muted mini">${esc(n.detalle)}</p>
-    <p><strong>${esc(n.mensajes)}</strong> mensajes en 14 días` +
-    (n.descartes ? ` · <strong>${esc(n.descartes)}</strong> descartes de guardrail` : "") + `</p>`;
+  const panel = llenar(clonar("tpl-nodo-resumen"), { detalle: n.detalle, mensajes: n.mensajes });
+  if (n.descartes)
+    campoDe(panel, "uso").append(llenar(clonar("tpl-nodo-descartes"), { descartes: n.descartes }));
   // Los avisos van ARRIBA de todo: si el nodo no puede trabajar, eso es lo
   // primero que hay que leer, no la configuración.
-  if ((n.avisos || []).length) h += `<ul class="avisos" role="alert">` +
-    n.avisos.map(a => `<li>⚠ ${esc(a)}</li>`).join("") + `</ul>`;
+  if ((n.avisos || []).length) {
+    const avisos = clonar("tpl-nodo-avisos");
+    n.avisos.forEach(a => campoDe(avisos, "lista").append(llenar(clonar("tpl-nodo-aviso"), { texto: a })));
+    panel.append(avisos);
+  }
   if (n.flag) {
     // La clave de configuración la manda el servidor junto con el nodo
     // (`flag`): tenerla también aquí era un segundo catálogo que se
     // desincroniza el día que se agrega un nodo con interruptor.
     const key = n.flag, que = n.id === "reparto" ? "reparto" : "capa";
-    h += `<p><button class="btn-mini primario" id="btn-toggle">${n.activo ? "Apagar" : "Encender"} ${que}</button></p>`;
-    setTimeout(() => document.getElementById("btn-toggle").onclick =
-      () => guardar(key, n.activo ? 0 : 1), 0);
+    const interruptor = clonar("tpl-nodo-interruptor");
+    const boton = campoDe(interruptor, "boton");
+    boton.textContent = `${n.activo ? "Apagar" : "Encender"} ${que}`;
+    boton.addEventListener("click", () => guardar(key, n.activo ? 0 : 1));
+    panel.append(interruptor);
   }
   if (n.id === "tools") {
     // Herramientas: uso real (14 d) + apagador por herramienta. Las de permiso
     // "deny" se muestran BLOQUEADAS y sin control: que se vea el candado.
-    h += `<h3 class="mini-titulo">Herramientas</h3><div class="tools-lista">` +
-      (ESTADO.herramientas || []).map(t => `
-        <div class="tool-fila${t.bloqueada ? " bloqueada" : ""}">
-          <div><strong>${esc(t.nombre)}</strong>
-            <span class="muted mini">${esc(t.usos)} usos · ${esc(t.errores)} errores · 14d</span></div>
-          ${t.bloqueada
-            ? `<span class="tool-candado" title="Mover dinero es del panel del asesor, nunca del modelo">🔒 bloqueada</span>`
-            : `<button class="btn-mini" data-tool="${esc(t.nombre)}">${
-                 t.activa ? "Apagar" : "Encender"}</button>`}
-        </div>`).join("") + `</div>` +
-      grupoCampos(["agent_max_turnos", "agent_max_words"], "Guardar topes");
-    setTimeout(() => document.querySelectorAll("[data-tool]").forEach(b => {
-      const clave = b.dataset.tool === "cotizar_servicio" ? "tool_cotizar_enabled" : "tool_folios_enabled";
-      b.onclick = () => guardar(clave, c[clave].valor ? 0 : 1);
-    }), 0);
+    const tools = clonar("tpl-nodo-tools");
+    (ESTADO.herramientas || []).forEach(t => campoDe(tools, "lista").append(filaTool(t, c)));
+    panel.append(tools, grupoCampos(["agent_max_turnos", "agent_max_words"], "Guardar topes"));
   }
   if (n.id === "ollama" && !n.fijo)
-    h += grupoCampos(["ollama_model", "ollama_timeout"]);
-  if (n.id === "fuzzy") h += grupoCampos(["fuzzy_threshold"]);
+    panel.append(grupoCampos(["ollama_model", "ollama_timeout"]));
+  if (n.id === "fuzzy") panel.append(grupoCampos(["fuzzy_threshold"]));
   if (n.perillas) {
     // Perillas de casos-analisis (regla del folio y de la revisión): las claves y la matriz de
     // conducta las publica el servidor (agent_settings.MATRIZ_CASOS); aquí solo se pintan.
     const bools = n.perillas.filter(k => c[k] && c[k].tipo === "bool");
     const numeros = n.perillas.filter(k => c[k] && c[k].tipo !== "bool");
-    h += `<h3 class="mini-titulo">Folio y revisión</h3>` + bools.map(k => `
-      <div class="tool-fila"><div><strong>${esc(c[k].etiqueta)}</strong>
-        <span class="muted mini">${c[k].valor ? "encendida" : "apagada"}</span>${ayudaDe(c[k])}</div>
-        <button class="btn-mini" data-perilla="${esc(k)}">${c[k].valor ? "Apagar" : "Encender"}</button>
-      </div>`).join("") + (numeros.length ? grupoCampos(numeros) : "");
-    h += `<div class="table-wrap"><table class="mini"><caption class="muted mini">Qué hace el bot
-      con cada combinación</caption><thead><tr><th scope="col">Folio</th><th scope="col">Revisión</th>
-      <th scope="col">Conducta</th></tr></thead><tbody>` +
-      (ESTADO.matriz_casos || []).map(f => `<tr>${f.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("") +
-      `</tbody></table></div>`;
-    setTimeout(() => document.querySelectorAll("[data-perilla]").forEach(b => {
-      b.onclick = () => guardar(b.dataset.perilla, c[b.dataset.perilla].valor ? 0 : 1);
-    }), 0);
+    panel.append(clonar("tpl-nodo-perillas"), ...bools.map(k => filaPerilla(k, c[k])));
+    if (numeros.length) panel.append(grupoCampos(numeros));
+    const matriz = clonar("tpl-nodo-matriz");
+    (ESTADO.matriz_casos || []).forEach(f => {
+      const tr = document.createElement("tr");
+      f.forEach(x => { const td = document.createElement("td"); td.textContent = x; tr.append(td); });
+      campoDe(matriz, "filas").append(tr);
+    });
+    panel.append(matriz);
   }
-  if (n.id === "literal") {
-    // Esta capa no tiene flags: la alimentan los DATOS del catálogo.
-    h += `<p class="muted mini">No se configura con flags: la alimenta el <strong>catálogo</strong>
-        — el nombre oficial del servicio y sus sinónimos aprobados.</p>
-      <p><a class="btn-mini" href="/unmatched">Propuestas por aprobar (${esc(PENDIENTES)})</a></p>
-      <label for="f-servicio">Sinónimos por servicio</label>
-      <select id="f-servicio"><option>cargando…</option></select>
-      <div id="lista-sinonimos" class="sinonimos"></div>
-      <div class="fila-sinonimo">
-        <input id="f-sinonimo" maxlength="80" placeholder="nuevo sinónimo">
-        <button class="btn-mini primario" id="btn-sinonimo">Agregar</button>
-      </div>
-      <p class="muted mini">La sub-capa <em>keyword</em> no tiene campo propio: empata subcadenas
-        del nombre oficial («…divorcio…» encuentra «Acta de divorcio»). Para renombrar un servicio,
-        <a href="/catalog">Catálogo</a>.</p>`;
-    setTimeout(() => {
-      if (CATALOGO) return montarEditorSinonimos();
-      fetch("/agente/sinonimos", { credentials: "same-origin" })
-        .then(r => r.json())
-        .then(d => { CATALOGO = d; montarEditorSinonimos(); })
-        .catch(() => { const s = document.getElementById("f-servicio");
-                       if (s) s.innerHTML = "<option>error al cargar</option>"; });
-    }, 0);
-  }
-  if (n.id === "ollama" && n.fijo)
-    h += `<p class="muted mini">Apagado: falta OLLAMA_URL en el .env del servidor.</p>`;
-  if (n.id === "escalada")
-    h += `<p class="muted mini">Siempre activa: es el último recurso de la cascada.</p>
-      <p><a class="btn-mini" href="/?status=escalados">Ver folios escalados</a></p>`;
-  cuerpo.innerHTML = h + `<p class="agente-error" id="err"></p>`;
+  // Esta capa no tiene flags: la alimentan los DATOS del catálogo.
+  if (n.id === "literal") panel.append(llenar(clonar("tpl-nodo-literal"), { pendientes: PENDIENTES }));
+  if (n.id === "ollama" && n.fijo) panel.append(clonar("tpl-nodo-ollama-fijo"));
+  if (n.id === "escalada") panel.append(clonar("tpl-nodo-escalada"));
+  panel.append(clonar("tpl-panel-error"));
+  cuerpo.replaceChildren(panel);
+  // Ya en el documento: el editor de sinónimos busca sus controles por id.
+  if (n.id === "literal") cargarSinonimos();
 }
 window.guardar = guardar;
 
@@ -665,7 +686,7 @@ document.addEventListener("DOMContentLoaded", () => {
 const lista = document.getElementById("lista-parrafos");
 
 function chipLectura(div, pf) {
-  div.innerHTML = "";
+  div.replaceChildren();
   const t = document.createElement("p"); t.textContent = pf.texto;   // sin inyección
   const b = document.createElement("button"); b.className = "btn-mini"; b.textContent = "Editar";
   b.onclick = () => chipEdicion(div, pf);
@@ -677,7 +698,7 @@ function chipLectura(div, pf) {
 }
 
 function chipEdicion(div, pf) {
-  div.innerHTML = "";
+  div.replaceChildren();
   const ta = document.createElement("textarea"); ta.maxLength = 1200; ta.value = pf ? pf.texto : "";
   const g = document.createElement("button"); g.className = "btn-mini primario"; g.textContent = "Guardar";
   const c = document.createElement("button"); c.className = "btn-mini"; c.textContent = "Cancelar";
@@ -704,7 +725,7 @@ const res = document.getElementById("probar-resultado");
 document.getElementById("btn-probar").onclick = () => {
   const texto = document.getElementById("probar-texto").value.trim();
   if (!texto) return;
-  res.innerHTML = `<em>Probando contra el pipeline real… (la capa local tarda ~5 s)</em>`;
+  res.replaceChildren(clonar("tpl-probar-cargando"));
   post("/agente/probar", { texto }).then(r => {
     // Por clase y no por atributo: así el ganador convive con la selección y
     // el foco en una sola cascada, en vez de dos sistemas pisándose el borde.
@@ -716,38 +737,51 @@ document.getElementById("btn-probar").onclick = () => {
       fuzzy:"fuzzy", categoria:"literal", multi:"literal", ninguna:"escalada" }[r.capa] || "escalada";
     const gana = r.respuesta_rag ? "rag" : capaNodo;
     grupoDe(gana)?.classList.add("est-ganador");
-    let msg = `Capa <strong>${r.capa}</strong> en ${r.ms} ms`;
-    if (r.servicio) msg += ` → servicio <strong>${esc(r.servicio)}</strong>`;
-    if (r.categoria) msg += ` → categoría <strong>${esc(r.categoria)}</strong>`;
-    if (r.es_vago) msg += ` · <em>mensaje vago (guardrail activo)</em>`;
-    if (r.respuesta_rag) msg += `<br>RAG respondería: “${esc(r.respuesta_rag)}”`;
-    if (r.rag_descartada) msg += ` · guardrail descartó la respuesta (${r.rag_descartada})`;
-    if (r.rag_sin_respuesta) msg += `<br><em>La capa RAG corrió pero no dio respuesta (NO_SE del modelo, timeout o red — revisar logs del bot).</em>`;
-    // Desglose de la recuperación: qué párrafos viajaron y por qué vía
-    // (léxico/vectorial + coseno). Sin esto el umbral se calibra a ciegas.
-    if (r.retrieval) {
-      if (r.retrieval.docs && r.retrieval.docs.length) {
-        const filas = r.retrieval.docs.map(d => {
-          const cos = d.coseno === null ? "" : ` cos ${d.coseno}`;
-          return `· ${esc(d.texto)}… <em>[${d.vias.join("+") || "fusión"}${cos}]</em>`;
-        });
-        msg += `<br><small>Recuperación ${esc(r.retrieval.retriever)}` +
-               (r.retrieval.umbral !== undefined ? ` (umbral ${r.retrieval.umbral})` : "") +
-               `:<br>${filas.join("<br>")}</small>`;
-      }
-      if (r.retrieval.error) msg += `<br><small>⚠ retrieval: ${esc(r.retrieval.error)}</small>`;
-    }
-    // El motivo exacto cuando el servidor no contestó: antes un timeout y un
-    // "no sé" del modelo se veían idénticos desde aquí.
-    if (r.ollama_error) msg += `<br>⚠ <strong>Ollama falló</strong> (${esc(r.ollama_error)}): la respuesta salió de una capa de abajo.`;
-    if (r.sugerencias && r.sugerencias.length && !r.respuesta_rag)
-      msg += `<br>Mini-menú: ${r.sugerencias.map(esc).join(", ")}`;
-    if (r.le_tocaria_tools) msg += `<br><em>Le tocaría al nodo agéntico (no se ejecuta en pruebas).</em>`;
-    // Lo que verían las reglas del folio y de la revisión (casos-analisis), aunque estén apagadas.
-    if (r.caso) msg += pintarCaso(r.caso);
-    res.innerHTML = `<span class="ok">${msg}</span>`;
-  }).catch(e => res.innerHTML = `<span class="err">${esc(e.message)}</span>`);
+    res.replaceChildren(resultadoProbador(r));
+  }).catch(e => res.replaceChildren(llenar(clonar("tpl-probar-error"), { error: e.message })));
 };
+
+// Cada pieza es un <template> en línea de agente.html que se agrega, en este
+// orden, al <span class="ok"> del resultado.
+function resultadoProbador(r) {
+  const frag = llenar(clonar("tpl-probar-ok"), { capa: r.capa, ms: r.ms });
+  const caja = frag.firstElementChild;
+  const agregar = (id, valores) => caja.append(llenar(clonar(id), valores));
+  if (r.servicio) agregar("tpl-probar-servicio", { servicio: r.servicio });
+  if (r.categoria) agregar("tpl-probar-categoria", { categoria: r.categoria });
+  if (r.es_vago) agregar("tpl-probar-vago");
+  if (r.respuesta_rag) agregar("tpl-probar-rag", { respuesta: r.respuesta_rag });
+  if (r.rag_descartada) agregar("tpl-probar-descartada", { motivo: r.rag_descartada });
+  if (r.rag_sin_respuesta) agregar("tpl-probar-sin-respuesta");
+  // Desglose de la recuperación: qué párrafos viajaron y por qué vía
+  // (léxico/vectorial + coseno). Sin esto el umbral se calibra a ciegas.
+  if (r.retrieval) {
+    if (r.retrieval.docs && r.retrieval.docs.length) caja.append(recuperacion(r.retrieval));
+    if (r.retrieval.error) agregar("tpl-probar-retrieval-error", { error: r.retrieval.error });
+  }
+  // El motivo exacto cuando el servidor no contestó: antes un timeout y un
+  // "no sé" del modelo se veían idénticos desde aquí.
+  if (r.ollama_error) agregar("tpl-probar-ollama", { error: r.ollama_error });
+  if (r.sugerencias && r.sugerencias.length && !r.respuesta_rag)
+    agregar("tpl-probar-menu", { opciones: r.sugerencias.join(", ") });
+  if (r.le_tocaria_tools) agregar("tpl-probar-tools");
+  // Lo que verían las reglas del folio y de la revisión (casos-analisis), aunque estén apagadas.
+  if (r.caso) caja.append(pintarCaso(r.caso));
+  return frag;
+}
+
+function recuperacion(rt) {
+  const frag = llenar(clonar("tpl-probar-recuperacion"), { retriever: rt.retriever });
+  if (rt.umbral !== undefined)
+    campoDe(frag, "umbral").append(llenar(clonar("tpl-probar-umbral"), { umbral: rt.umbral }));
+  rt.docs.forEach(d => {
+    const cos = d.coseno === null ? "" : ` cos ${d.coseno}`;
+    campoDe(frag, "docs").append(llenar(clonar("tpl-probar-doc"),
+      { texto: d.texto, vias: `[${d.vias.join("+") || "fusión"}${cos}]` }));
+  });
+  return frag;
+}
+
 const VIAS_INFORMATIVO = {
   largo: "por largo",
   revision: "porque pide revisión",
@@ -755,20 +789,28 @@ const VIAS_INFORMATIVO = {
 };
 function pintarCaso(c) {
   const servicios = c.servicios_nombrados.length
-    ? c.servicios_nombrados.map(s => esc(s.nombre)).join(", ")
+    ? c.servicios_nombrados.map(s => s.nombre).join(", ")
     : "ninguno";
-  let html = `<br><small><strong>Casos (${c.palabras} palabras):</strong> ` +
-    `servicios nombrados: ${c.servicios_nombrados.length} (${servicios}) · ` +
-    `informativo: ${c.informativo ? "sí, " + esc(VIAS_INFORMATIVO[c.informativo_via] || "") : "no"} · ` +
-    `pide revisión: ${c.pide_revision ? "sí" : "no"}`;
-  if (c.frases.length) html += ` · frases: ${c.frases.map(esc).join(", ")}`;
+  const frag = llenar(clonar("tpl-probar-caso"), {
+    palabras: c.palabras,
+    cuantos: c.servicios_nombrados.length,
+    servicios,
+    informativo: c.informativo ? "sí, " + (VIAS_INFORMATIVO[c.informativo_via] || "") : "no",
+    revision: c.pide_revision ? "sí" : "no",
+  });
+  const extra = campoDe(frag, "extra");
+  if (c.frases.length) extra.append(llenar(clonar("tpl-probar-frases"), { frases: c.frases.join(", ") }));
   if (c.colisiones.length)
-    html += `<br>⚠ Ignoradas porque el catálogo las tiene como nombre o sinónimo: ${c.colisiones.map(esc).join(", ")}`;
+    extra.append(llenar(clonar("tpl-probar-colisiones"), { colisiones: c.colisiones.join(", ") }));
   const apagadas = [];
   if (!c.contexto_folio_enabled) apagadas.push("folio");
   if (!c.revision_enabled) apagadas.push("revisión");
-  if (apagadas.length) html += `<br><em>Regla${apagadas.length > 1 ? "s" : ""} apagada${apagadas.length > 1 ? "s" : ""}: ${apagadas.join(" y ")} (se muestra lo que verían).</em>`;
-  return html + "</small>";
+  if (apagadas.length) {
+    const s = apagadas.length > 1 ? "s" : "";
+    extra.append(llenar(clonar("tpl-probar-apagadas"),
+      { apagadas: `Regla${s} apagada${s}: ${apagadas.join(" y ")} (se muestra lo que verían).` }));
+  }
+  return frag;
 }
 document.getElementById("probar-texto").addEventListener("keydown",
   e => { if (e.key === "Enter") document.getElementById("btn-probar").click(); });

@@ -117,7 +117,7 @@ def test_chrome_solo_deja_enmarcar_el_panel(dist):
     pidiendo sesión y solo se deja enmarcar desde esta extensión."""
     assert _manifiesto(dist, "chrome")["web_accessible_resources"] == [
         {"resources": ["panel.html"], "matches": ["http://*/*", "https://*/*"]},
-        {"resources": ["whatsapp-chispa.js", "whatsapp-agente.js", "agente-cola.js", "barra.js", "iconos.js", "chispa-menu.css", "chispa-panel.css"], "matches": ["https://web.whatsapp.com/*"]},
+        {"resources": ["whatsapp-chispa.js", "whatsapp-agente.js", "agente-cola.js", "barra.js", "iconos.js", "iconos.svg", "chispa-menu.css", "chispa-panel.css"], "matches": ["https://web.whatsapp.com/*"]},
     ]
     assert "web_accessible_resources" not in _manifiesto(dist, "firefox")
 

@@ -41,8 +41,8 @@ NAVEGADORES = ("chrome", "firefox")
 # Lo que viaja en cada paquete, y nada más (tests/test_ext_cse_manifiesto.py sigue la cadena de
 # referencias y falla si algo falta o sobra).
 ARCHIVOS = {
-    "chrome": ("fondo-chrome.js", "fondo-comun.js", "whatsapp.js", "whatsapp-chispa.js", "whatsapp-agente.js", "agente-cola.js", "relevo-crm.js", "chispa-menu.css", "chispa-panel.css", "chispa-agente.css", "panel.html", "panel.css", "panel.js", "crm.js", "barra.js", "iconos.js"),
-    "firefox": ("fondo-firefox.js", "panel.html", "panel.css", "panel.js", "crm.js", "barra.js", "iconos.js"),
+    "chrome": ("fondo-chrome.js", "fondo-comun.js", "whatsapp.js", "whatsapp-chispa.js", "whatsapp-agente.js", "agente-cola.js", "relevo-crm.js", "chispa-menu.css", "chispa-panel.css", "chispa-agente.css", "panel-en-pagina.css", "panel.html", "panel.css", "panel.js", "crm.js", "barra.js", "iconos.js", "iconos.svg"),
+    "firefox": ("fondo-firefox.js", "panel.html", "panel.css", "panel.js", "crm.js", "barra.js", "iconos.js", "iconos.svg"),
 }
 
 # http solo en local, para probar contra un bot en la máquina: en cualquier otro sitio la cookie de
