@@ -5,7 +5,7 @@ plan no cruce oficinas ni carteras, que el doble clic no duplique, que el colabo
 que el cliente aceptó (§7) y que cancelar cierre el mandato. Ninguna prueba toca Stripe ni la red.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from sqlmodel import Session, func, select
@@ -16,13 +16,22 @@ from app.config import settings
 from app.models import (
     AdminAudit, Client, ClienteAsesor, ConsentimientoCobro, LigaAutocobro, Message, Office, PlanCobro, User,
 )
+from app.templating import BUSINESS_TZ
 from tests.test_cobranza_panel import (  # noqa: F401  (fixtures y ayudas del panel de cobranza)
     ADMIN, ASESOR, CLAVE, HASH_CLAVE, OTRO, PHONE as PHONE_FOLIO, _cliente, entorno,
 )
 
+
+def _hoy_negocio() -> date:
+    """El «hoy» con el que el panel valida la fecha de inicio (_hoy(), hora de México). Con
+    date.today() la prueba usaba el reloj de la máquina: Jenkins y GitHub corren en UTC y de 18:00 a
+    24:00 de México su «ayer» ya es el «hoy» del negocio, así que el caso inválido salía 200."""
+    return datetime.now(BUSINESS_TZ).date()
+
+
 PHONE = "525511112222"
 NUEVO = "525533334444"
-FUTURO = (date.today() + timedelta(days=3)).isoformat()
+FUTURO = (_hoy_negocio() + timedelta(days=3)).isoformat()
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +78,7 @@ def _plan_activo(entorno, **extra) -> int:
     with Session(entorno) as s:
         plan = PlanCobro(
             phone=PHONE, concepto="Plan activo", monto_centavos=150000, monto_total_centavos=900000,
-            saldo_pendiente_centavos=900000, cargos_previstos=6, dia_cobro=15, fecha_inicio=date.today(),
+            saldo_pendiente_centavos=900000, cargos_previstos=6, dia_cobro=15, fecha_inicio=_hoy_negocio(),
             estado="activo", creado_por=ASESOR, **extra,
         )
         s.add(plan)
@@ -123,8 +132,8 @@ def test_la_pagina_no_vuelve_a_mostrar_la_liga(entorno):
 
 @pytest.mark.parametrize("campo,valor,codigo", [
     ("dia", "29", "dia"), ("dia", "0", "dia"), ("dia", "x", "dia"),
-    ("inicio", (date.today() - timedelta(days=1)).isoformat(), "fecha"), ("inicio", "no-es-fecha", "fecha"),
-    ("inicio", (date.today() + timedelta(days=400)).isoformat(), "fecha"),
+    ("inicio", (_hoy_negocio() - timedelta(days=1)).isoformat(), "fecha"), ("inicio", "no-es-fecha", "fecha"),
+    ("inicio", (_hoy_negocio() + timedelta(days=400)).isoformat(), "fecha"),
     ("total", "1,000.00", "total-menor"), ("total", "abc", "total"),
     ("monto", "5.00", "monto-minimo"), ("monto", "x", "monto"),
     ("total", "150,000.00", "cargos"),
