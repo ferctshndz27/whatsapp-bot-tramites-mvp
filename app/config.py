@@ -197,6 +197,10 @@ class Settings:
         self.stripe_api_version = os.environ.get("STRIPE_API_VERSION", "")
         # (`public_base_url`, que Stripe necesita para success_url/cancel_url,
         # se lee UNA vez arriba junto al motivo de Twilio.)
+        # Panel del autocobro (app/autocobro_panel.py): manda ligas que piden la tarjeta del cliente
+        # bajo los términos v1, así que nace APAGADO. Se enciende con AUTOCOBRO_PANEL=1 cuando un
+        # abogado los haya revisado (spec autocobranza §9). Apagado, sus rutas contestan 404.
+        self.autocobro_panel = os.environ.get("AUTOCOBRO_PANEL", "") == "1"
         # Tope defensivo: un dedazo del asesor no debe poder cobrar $1,000,000.
         self.cobro_monto_maximo_centavos = int(
             os.environ.get("COBRO_MONTO_MAXIMO_CENTAVOS", "10000000")

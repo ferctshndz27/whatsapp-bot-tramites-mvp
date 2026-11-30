@@ -4,7 +4,7 @@
 {% block content %}
 {% set en_marco = (estado_peticion.embebido | default(false)) if estado_peticion else false %}
 {% if not en_marco %}<h1>Nuevo cobro</h1>{% endif %}
-<p class="cn-ayuda"><a href="/planes-autocobro">¿Cobros en parcialidades a tarjeta? Crea un plan de autocobro.</a></p>
+{% if autocobro_panel %}<p class="cn-ayuda"><a href="/planes-autocobro">¿Cobros en parcialidades a tarjeta? Crea un plan de autocobro.</a></p>{% endif %}
 
 {% if modo == 'prueba' %}
 <div class="banner-warn" role="status">Stripe está en <strong>modo prueba</strong>: las ligas no cobran dinero real.</div>

@@ -36,6 +36,9 @@ FUTURO = (_hoy_negocio() + timedelta(days=3)).isoformat()
 
 @pytest.fixture(autouse=True)
 def _entorno_autocobro(entorno, monkeypatch):
+    # El panel nace apagado (AUTOCOBRO_PANEL). Este archivo mide el panel encendido; las pruebas de la
+    # perilla, al final, lo vuelven a apagar.
+    monkeypatch.setattr(settings, "autocobro_panel", True)
     monkeypatch.setattr(settings, "stripe_publishable_key", "pk_test_x")
     enviados: list[tuple[str, str]] = []
 
@@ -433,3 +436,77 @@ def test_la_pagina_de_ajuste_ofrece_el_techo_aceptado(entorno):
 def test_los_textos_de_error_de_la_url_no_se_reflejan_crudos(entorno):
     html = _cliente(ASESOR).get("/planes-autocobro?err=<script>alert(1)</script>&ok=<b>x</b>").text
     assert "<script>alert(1)" not in html and "<b>x</b>" not in html
+
+
+# ---------------------------------------------------------------------------
+# La perilla: el panel nace apagado
+# ---------------------------------------------------------------------------
+
+RUTAS_DEL_PANEL = [
+    ("get", "/planes-autocobro"),
+    ("post", "/planes-autocobro"),
+    ("post", "/planes-autocobro/{id}/liga"),
+    ("post", "/planes-autocobro/{id}/enviar"),
+    ("post", "/planes-autocobro/{id}/liga-copiada"),
+    ("post", "/planes-autocobro/{id}/pausar"),
+    ("post", "/planes-autocobro/{id}/reanudar"),
+    ("post", "/planes-autocobro/{id}/cancelar"),
+    ("post", "/planes-autocobro/{id}/ajustar"),
+]
+
+
+def test_el_panel_nace_apagado_y_solo_lo_enciende_un_1(monkeypatch):
+    """Si naciera encendido, el deploy abriría a todos los colaboradores un panel que manda ligas con
+    términos que ningún abogado ha revisado (spec §9)."""
+    from app.config import Settings
+
+    monkeypatch.delenv("AUTOCOBRO_PANEL", raising=False)
+    assert Settings().autocobro_panel is False, "sin la variable, el panel nació encendido"
+    for valor in ("0", "true", "si", ""):
+        monkeypatch.setenv("AUTOCOBRO_PANEL", valor)
+        assert Settings().autocobro_panel is False, f"AUTOCOBRO_PANEL={valor!r} encendió el panel"
+    monkeypatch.setenv("AUTOCOBRO_PANEL", "1")
+    assert Settings().autocobro_panel is True
+
+
+def _huella(entorno, plan_id: int) -> tuple:
+    """Todo lo que una ruta del panel puede mover: planes, ligas, el plan de prueba y la bitácora."""
+    with Session(entorno) as s:
+        plan = s.get(PlanCobro, plan_id)
+        assert plan is not None
+        return (
+            s.exec(select(func.count()).select_from(PlanCobro)).one(),
+            s.exec(select(func.count()).select_from(LigaAutocobro)).one(),
+            plan.estado, plan.monto_centavos, plan.dia_cobro,
+            s.exec(select(func.count()).select_from(AdminAudit).where(
+                AdminAudit.action.like("autocobro:%"))).one(),  # type: ignore[union-attr]
+        )
+
+
+@pytest.mark.parametrize("metodo,ruta", RUTAS_DEL_PANEL)
+def test_apagado_ninguna_ruta_del_panel_existe_ni_para_un_admin(entorno, enviados, monkeypatch, metodo, ruta):
+    """Apagado, el panel no crea, no liga, no manda y no mueve nada: contesta 404 como si no existiera,
+    también sin sesión (no hay login al que mandar). Una sola ruta que se salte la perilla bastaría para
+    mandar una liga antes de la revisión legal."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    plan_id = _plan_activo(entorno)
+    admin = _cliente(ADMIN)
+    antes = _huella(entorno, plan_id)
+    monkeypatch.setattr(settings, "autocobro_panel", False)
+    url = ruta.format(id=plan_id)
+    extra = {"data": _datos(monto="1,000.00", dia="20")} if metodo == "post" else {}
+    for quien, cliente in (("el admin", admin), ("un anónimo", TestClient(app, base_url="https://testserver"))):
+        r = getattr(cliente, metodo)(url, follow_redirects=False, **extra)
+        assert r.status_code == 404, f"apagado, {metodo.upper()} {url} le respondió {r.status_code} a {quien}"
+    assert _huella(entorno, plan_id) == antes, f"apagado, {metodo.upper()} {url} movió algo"
+    assert enviados == [], "apagado, el panel mandó un WhatsApp"
+
+
+def test_cobros_nuevo_enlaza_el_panel_solo_con_la_perilla_encendida(entorno, monkeypatch):
+    """El enlace es la entrada al panel: apagado no debe ofrecer una página que contesta 404."""
+    cliente = _cliente(ASESOR)
+    assert 'href="/planes-autocobro"' in cliente.get("/cobros/nuevo").text, "encendido, falta el enlace al panel"
+    monkeypatch.setattr(settings, "autocobro_panel", False)
+    assert "/planes-autocobro" not in cliente.get("/cobros/nuevo").text, "apagado, /cobros/nuevo enlaza el panel"

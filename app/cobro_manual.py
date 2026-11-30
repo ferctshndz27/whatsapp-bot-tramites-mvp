@@ -37,6 +37,7 @@ from app.cobranza_panel import (
     emitir_cobro,
     validar_emision,
 )
+from app.config import settings
 from app.db import get_session
 from app.dinero import OXXO_MAX_CENTAVOS, formato_monto, parse_monto
 from app.models import Client, Cobro
@@ -130,6 +131,8 @@ def _contexto(request: Request, user: str, **extra) -> dict:
         "formato_monto": formato_monto,
         "token_form": uuid4().hex,
         "form": {}, "err": "",
+        # El enlace al panel de autocobro sale solo con su perilla encendida: apagado contesta 404.
+        "autocobro_panel": settings.autocobro_panel,
     }
     contexto.update(extra)
     return contexto

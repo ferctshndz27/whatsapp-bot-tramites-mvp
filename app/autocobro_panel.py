@@ -13,6 +13,9 @@ Decisiones que sostienen el módulo:
   subir el total o cambiar la periodicidad exige que el cliente acepte otra vez: aquí no hay forma de
   hacerlo, se cancela y se crea un plan nuevo con su liga.
 - Cada acción deja rastro en la bitácora con usuario y plan; ninguno lleva datos de tarjeta.
+- Nace apagado (`AUTOCOBRO_PANEL=1` lo enciende): la liga pide la tarjeta bajo los términos v1, y la spec
+  (§9) pide que un abogado los revise antes de la primera liga a un cliente real. Apagado, cada ruta
+  contesta 404 antes de mirar la sesión, como si no existiera, y `/cobros/nuevo` no lo enlaza.
 """
 
 from __future__ import annotations
@@ -89,6 +92,12 @@ OK = {
 
 def _current_user(request: Request) -> str | None:
     return request.session.get("user")
+
+
+def _apagado() -> bool:
+    """Perilla del panel (`settings.autocobro_panel`). Cada ruta la mira primero: apagado no hay nada
+    que crear, ligar ni mover, ni siquiera para un admin."""
+    return not settings.autocobro_panel
 
 
 def _hoy() -> date:
@@ -222,6 +231,8 @@ def _problema_de_entorno() -> str | None:
 
 @router.get("/planes-autocobro")
 def lista(request: Request, ok: str = "", err: str = "", phone: str = ""):
+    if _apagado():
+        return Response(status_code=404)
     user = _current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
@@ -280,6 +291,8 @@ def crear(
     dia: str = Form(""),
     inicio: str = Form(""),
 ):
+    if _apagado():
+        return Response(status_code=404)
     user = _current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
@@ -389,6 +402,8 @@ def _regenerar(request: Request, user: str, plan_id: int):
 
 @router.post("/planes-autocobro/{plan_id}/liga")
 def nueva_liga(request: Request, plan_id: int):
+    if _apagado():
+        return Response(status_code=404)
     user = _current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
@@ -405,6 +420,8 @@ def nueva_liga(request: Request, plan_id: int):
 def enviar(request: Request, plan_id: int):
     """Genera la liga nueva y la manda por WhatsApp si la ventana de 24 h está abierta. Si no sale, la
     liga nueva ya existe: se muestra para copiarla, no se pierde."""
+    if _apagado():
+        return Response(status_code=404)
     user = _current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
@@ -436,6 +453,8 @@ def enviar(request: Request, plan_id: int):
 @router.post("/planes-autocobro/{plan_id}/liga-copiada")
 def liga_copiada(request: Request, plan_id: int):
     """El botón «Copiar» avisa aquí: queda en la bitácora quién sacó la liga. No prueba que se envió."""
+    if _apagado():
+        return Response(status_code=404)
     user = _current_user(request)
     if not user:
         return Response(status_code=401)
@@ -452,6 +471,8 @@ def liga_copiada(request: Request, plan_id: int):
 
 
 def _transicion(request: Request, plan_id: int, desde: tuple[str, ...], hacia: str, accion: str, ok: str):
+    if _apagado():
+        return Response(status_code=404)
     user = _current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
@@ -501,6 +522,8 @@ def cancelar(request: Request, plan_id: int):
 @router.post("/planes-autocobro/{plan_id}/ajustar")
 def ajustar(request: Request, plan_id: int, monto: str = Form(""), dia: str = Form("")):
     """Dentro del techo (§7): baja el monto por cargo (nunca sobre lo aceptado) y/o mueve el día de cobro."""
+    if _apagado():
+        return Response(status_code=404)
     user = _current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
