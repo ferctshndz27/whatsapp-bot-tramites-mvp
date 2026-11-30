@@ -1,0 +1,14 @@
+/* El CRM puesto en la página de la pestaña (fondo-chrome.js, alternarPanelEnPagina). Vive en un shadow
+   DOM cerrado: ni el CSS de la página lo deforma ni este se le escapa a la página. Lo lee el service
+   worker y lo pasa como argumento a executeScript, así que la página nunca lo pide y no tiene que ser
+   un recurso web accesible (con activeTab, la pestaña puede ser cualquier sitio). */
+:host { all: initial; }
+aside { position: fixed; top: 0; right: 0; bottom: 0; width: calc(100vw / 3); min-width: 320px;
+        z-index: 2147483647; display: flex; flex-direction: column; background: #fff;
+        border-left: 1px solid #d0d7de; box-shadow: -2px 0 8px rgba(0,0,0,.12); font: 13px system-ui, sans-serif; }
+header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 28px;
+         padding: 0 4px 0 10px; background: #075e54; color: #fff; }
+button { all: unset; cursor: pointer; width: 24px; height: 24px; line-height: 24px; text-align: center;
+         border-radius: 4px; font-size: 16px; }
+button:hover, button:focus-visible { background: rgba(255,255,255,.2); }
+iframe { flex: 1 1 auto; width: 100%; border: 0; background: #fff; }

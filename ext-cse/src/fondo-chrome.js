@@ -19,7 +19,8 @@ const yo = chrome.runtime.id;
 // Se ejecuta DENTRO de la página (executeScript la serializa): no puede usar nada de este archivo.
 // Pone o quita el panel. Vive en un shadow DOM cerrado para que ni el CSS de la página lo deforme ni su
 // JS lo toque; el marco es la página de la extensión (cross-origin para la página: no puede leerlo).
-function alternarPanelEnPagina(urlPanel) {
+// `css` es el texto de panel-en-pagina.css, que el fondo lee y le pasa.
+function alternarPanelEnPagina(urlPanel, css) {
   const ID = "ext-cse-panel";
   const raiz = document.documentElement;
   const previo = document.getElementById(ID);
@@ -35,17 +36,7 @@ function alternarPanelEnPagina(urlPanel) {
   anfitrion.dataset.cajaPrevia = raiz.style.boxSizing;
   const sombra = anfitrion.attachShadow({ mode: "closed" });
   const estilo = document.createElement("style");
-  estilo.textContent = `
-    :host { all: initial; }
-    aside { position: fixed; top: 0; right: 0; bottom: 0; width: calc(100vw / 3); min-width: 320px;
-            z-index: 2147483647; display: flex; flex-direction: column; background: #fff;
-            border-left: 1px solid #d0d7de; box-shadow: -2px 0 8px rgba(0,0,0,.12); font: 13px system-ui, sans-serif; }
-    header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 28px;
-             padding: 0 4px 0 10px; background: #075e54; color: #fff; }
-    button { all: unset; cursor: pointer; width: 24px; height: 24px; line-height: 24px; text-align: center;
-             border-radius: 4px; font-size: 16px; }
-    button:hover, button:focus-visible { background: rgba(255,255,255,.2); }
-    iframe { flex: 1 1 auto; width: 100%; border: 0; background: #fff; }`;
+  estilo.textContent = css;
   const caja = document.createElement("aside");
   const cabecera = document.createElement("header");
   const titulo = document.createElement("span");
@@ -77,10 +68,11 @@ function alternarPanelEnPagina(urlPanel) {
 // lo llama el clic del ícono. Devuelve "abierto", "cerrado" o "sin-permiso".
 globalThis.alternarPanel = async function alternarPanel(tabId) {
   try {
+    const css = await (await fetch(chrome.runtime.getURL("panel-en-pagina.css"))).text();
     const [r] = await chrome.scripting.executeScript({
       target: { tabId },
       func: alternarPanelEnPagina,
-      args: [chrome.runtime.getURL("panel.html")],
+      args: [chrome.runtime.getURL("panel.html"), css],
     });
     return r?.result ?? "sin-permiso";
   } catch (error) {

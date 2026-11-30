@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Form, Request, UploadFile, HTTPException
-from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import RedirectResponse, JSONResponse, PlainTextResponse, Response
 from app.templating import templates
 from sqlalchemy import func
 from sqlmodel import select, or_, and_
@@ -229,7 +229,10 @@ def team_room_messages(request: Request, room_id: int):
         membership = _miembro_activo(session, room_id, user)
         room = session.get(ChatRoom, room_id)
         if not membership or not room or not room.habilitado:
-            return HTMLResponse("<div class='alert'>No tienes acceso a esta sala.</div>")
+            # 200 y no 403: team.js toma el 403 como sesión vencida y mandaría al login.
+            return templates.TemplateResponse(
+                request, "partials/team_sin_acceso.html", {"request": request}
+            )
 
         consulta = select(TeamMessage).where(TeamMessage.room_id == room_id, TeamMessage.habilitado == True)  # noqa: E712
         if membership.borrado_at:

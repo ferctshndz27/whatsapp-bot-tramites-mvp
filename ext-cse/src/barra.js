@@ -2,7 +2,7 @@
 // del módulo elegido. Las entradas son las del menú del ERP (templates/base.html), en su orden.
 // `ruta`: la vista del ERP, relativa al CRM. `listo`: la vista ya se conectó y se revisó (plan
 // ext-vistas, una por una); sin él, elegir el módulo solo lo marca y no pide nada al CRM.
-import { ICONOS } from "./iconos.js";
+import { icono } from "./iconos.js";
 
 export const MODULOS = [
   { id: "dia", ruta: "my", listo: true, nombre: "Mi día", grupo: "Operación" },
@@ -43,7 +43,7 @@ export function pintarBarra(nav, alElegir, permitidos) {
     boton.dataset.id = modulo.id;
     boton.dataset.tip = modulo.nombre;
     boton.setAttribute("aria-label", modulo.nombre);
-    boton.insertAdjacentHTML("beforeend", ICONOS[modulo.id]);
+    boton.append(icono(modulo.id));
     boton.addEventListener("click", () => elegir(modulo.id));
     item.append(boton);
     lista.append(item);

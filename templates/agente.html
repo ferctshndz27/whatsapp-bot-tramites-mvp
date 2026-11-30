@@ -82,6 +82,114 @@
 </div>
 </div><!-- /est-scope -->
 
+{# Marcado del panel de propiedades y del probador. static/js/agente.js clona
+   estos <template> y llena sus [data-campo] con textContent: los datos (un
+   sinónimo, la respuesta del modelo, un mensaje de prueba) nunca entran como
+   HTML. Los ids de adentro no existen en el documento hasta que se clonan. #}
+<template id="tpl-nodo-resumen">
+  <p class="muted mini" data-campo="detalle"></p>
+  <p data-campo="uso"><strong data-campo="mensajes"></strong> mensajes en 14 días</p>
+</template>
+<template id="tpl-nodo-descartes"> · <strong data-campo="descartes"></strong> descartes de guardrail</template>
+<template id="tpl-nodo-avisos"><ul class="avisos" role="alert" data-campo="lista"></ul></template>
+<template id="tpl-nodo-aviso"><li>⚠ <span data-campo="texto"></span></li></template>
+<template id="tpl-nodo-interruptor">
+  <p><button type="button" class="btn-mini primario" id="btn-toggle" data-campo="boton"></button></p>
+</template>
+<template id="tpl-nodo-tools">
+  <h3 class="mini-titulo">Herramientas</h3>
+  <div class="tools-lista" data-campo="lista"></div>
+</template>
+<template id="tpl-tool">
+  <div class="tool-fila">
+    <div><strong data-campo="nombre"></strong>
+      <span class="muted mini"><span data-campo="usos"></span> usos · <span data-campo="errores"></span> errores · 14d</span></div>
+    <span class="tool-candado" title="Mover dinero es del panel del asesor, nunca del modelo" data-campo="candado">🔒 bloqueada</span>
+    <button type="button" class="btn-mini" data-campo="boton"></button>
+  </div>
+</template>
+{# Un grupo de perillas con un solo botón de guardar: los campos se insertan
+   antes del <p> del botón. Tipo, cotas, paso y ayuda salen del descriptor del
+   servidor (agent_settings.CONFIG_EDITABLE), nunca de aquí. #}
+<template id="tpl-grupo">
+  <div class="panel-grupo"><p><button type="button" class="btn-mini primario" data-accion="guardar-grupo" data-campo="boton">Guardar</button></p></div>
+</template>
+<template id="tpl-campo-texto">
+  <label data-campo="etiqueta"></label>
+  <input data-campo="control">
+</template>
+{# Deslizador con su <output>: el valor se lee sin arrastrar, y el output es un
+   live region nativo para lectores de pantalla. #}
+<template id="tpl-campo-entero">
+  <label data-campo="etiqueta"><output data-campo="salida"></output></label>
+  <input type="range" data-campo="control">
+</template>
+<template id="tpl-campo-numero">
+  <label data-campo="etiqueta"></label>
+  <input type="number" data-campo="control">
+</template>
+<template id="tpl-ayuda"><p class="muted mini" data-campo="ayuda"></p></template>
+<template id="tpl-nodo-perillas"><h3 class="mini-titulo">Folio y revisión</h3></template>
+<template id="tpl-perilla">
+  <div class="tool-fila"><div><strong data-campo="etiqueta"></strong>
+    <span class="muted mini" data-campo="estado"></span></div>
+    <button type="button" class="btn-mini" data-campo="boton"></button>
+  </div>
+</template>
+<template id="tpl-nodo-matriz">
+  <div class="table-wrap"><table class="mini"><caption class="muted mini">Qué hace el bot
+    con cada combinación</caption><thead><tr><th scope="col">Folio</th><th scope="col">Revisión</th>
+    <th scope="col">Conducta</th></tr></thead><tbody data-campo="filas"></tbody></table></div>
+</template>
+<template id="tpl-nodo-literal">
+  <p class="muted mini">No se configura con flags: la alimenta el <strong>catálogo</strong>
+    — el nombre oficial del servicio y sus sinónimos aprobados.</p>
+  <p><a class="btn-mini" href="/unmatched">Propuestas por aprobar (<span data-campo="pendientes"></span>)</a></p>
+  <label for="f-servicio">Sinónimos por servicio</label>
+  <select id="f-servicio"><option>cargando…</option></select>
+  <div id="lista-sinonimos" class="sinonimos"></div>
+  <div class="fila-sinonimo">
+    <input id="f-sinonimo" maxlength="80" placeholder="nuevo sinónimo">
+    <button type="button" class="btn-mini primario" id="btn-sinonimo">Agregar</button>
+  </div>
+  <p class="muted mini">La sub-capa <em>keyword</em> no tiene campo propio: empata subcadenas
+    del nombre oficial («…divorcio…» encuentra «Acta de divorcio»). Para renombrar un servicio,
+    <a href="/catalog">Catálogo</a>.</p>
+</template>
+<template id="tpl-nodo-ollama-fijo"><p class="muted mini">Apagado: falta OLLAMA_URL en el .env del servidor.</p></template>
+<template id="tpl-nodo-escalada">
+  <p class="muted mini">Siempre activa: es el último recurso de la cascada.</p>
+  <p><a class="btn-mini" href="/?status=escalados">Ver folios escalados</a></p>
+</template>
+<template id="tpl-panel-error"><p class="agente-error" id="err"></p></template>
+
+{# Resultado del probador: piezas EN LÍNEA que se agregan, en orden, al
+   <span class="ok">. Cada una trae su propio espacio o <br> inicial, así que
+   no se les puede meter un salto de línea donde el texto no lleva espacio. #}
+<template id="tpl-probar-cargando"><em>Probando contra el pipeline real… (la capa local tarda ~5 s)</em></template>
+<template id="tpl-probar-error"><span class="err" data-campo="error"></span></template>
+<template id="tpl-probar-ok"><span class="ok">Capa <strong data-campo="capa"></strong> en <span data-campo="ms"></span> ms</span></template>
+<template id="tpl-probar-servicio"> → servicio <strong data-campo="servicio"></strong></template>
+<template id="tpl-probar-categoria"> → categoría <strong data-campo="categoria"></strong></template>
+<template id="tpl-probar-vago"> · <em>mensaje vago (guardrail activo)</em></template>
+<template id="tpl-probar-rag"><br>RAG respondería: “<span data-campo="respuesta"></span>”</template>
+<template id="tpl-probar-descartada"> · guardrail descartó la respuesta (<span data-campo="motivo"></span>)</template>
+<template id="tpl-probar-sin-respuesta"><br><em>La capa RAG corrió pero no dio respuesta (NO_SE del modelo, timeout o red — revisar logs del bot).</em></template>
+<template id="tpl-probar-recuperacion"><br><small>Recuperación <span data-campo="retriever"></span><span data-campo="umbral"></span>:<span data-campo="docs"></span></small></template>
+<template id="tpl-probar-umbral"> (umbral <span data-campo="umbral"></span>)</template>
+<template id="tpl-probar-doc"><br>· <span data-campo="texto"></span>… <em data-campo="vias"></em></template>
+<template id="tpl-probar-retrieval-error"><br><small>⚠ retrieval: <span data-campo="error"></span></small></template>
+<template id="tpl-probar-ollama"><br>⚠ <strong>Ollama falló</strong> (<span data-campo="error"></span>): la respuesta salió de una capa de abajo.</template>
+<template id="tpl-probar-menu"><br>Mini-menú: <span data-campo="opciones"></span></template>
+<template id="tpl-probar-tools"><br><em>Le tocaría al nodo agéntico (no se ejecuta en pruebas).</em></template>
+<template id="tpl-probar-caso"><br><small><strong>Casos (<span data-campo="palabras"></span> palabras):</strong>
+  servicios nombrados: <span data-campo="cuantos"></span> (<span data-campo="servicios"></span>)
+  · informativo: <span data-campo="informativo"></span>
+  · pide revisión: <span data-campo="revision"></span><span data-campo="extra"></span></small></template>
+<template id="tpl-probar-frases"> · frases: <span data-campo="frases"></span></template>
+<template id="tpl-probar-colisiones"><br>⚠ Ignoradas porque el catálogo las tiene como nombre o sinónimo: <span data-campo="colisiones"></span></template>
+<template id="tpl-probar-apagadas"><br><em data-campo="apagadas"></em></template>
+
 
 <script src="{{ static('vendor/joint.min.js') }}"></script>
 {% set pendientes = request.state.pending_proposals | default(0) | int %}

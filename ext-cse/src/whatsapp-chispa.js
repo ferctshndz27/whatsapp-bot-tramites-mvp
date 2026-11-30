@@ -11,9 +11,9 @@
 // Sus 6 botones abren las vistas del CRM ya hechas, en el mismo panel derecho.
 //
 // No lee ni toca nada de WhatsApp: solo agrega nodos suyos y un padding. Su CSS vive en un
-// shadow DOM cerrado. Los íconos son texto estático de esta extensión.
+// shadow DOM cerrado. Los íconos salen de iconos.svg (iconos.js), marcado estático de esta extensión.
 import { MODULOS } from "./barra.js";
-import { ICONOS } from "./iconos.js";
+import { icono } from "./iconos.js";
 import { crearAgente } from "./whatsapp-agente.js";
 
 export const CLAVE = "chispa";
@@ -28,12 +28,6 @@ const maxAncho = () => Math.max(MIN_ANCHO, Math.floor(innerWidth * 0.7));
 // No depende de la sesión: dentro de WhatsApp Web el panel va en un marco con su propia cookie (particionada),
 // que el fondo no ve; el panel mismo pide el acceso y abre el módulo elegido al entrar.
 const MENU = MODULOS.filter((m) => m.listo);
-const LOGO =
-  '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>';
-
-const ICONO_AGENTE =
-  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/></svg>';
-
 const pedirModulos = () => chrome.runtime.sendMessage({ tipo: "modulos" }).catch(() => undefined);
 
 // Las hojas de estilo son archivos .css de la extensión (accesibles desde WhatsApp, ver el manifiesto). Se leen una vez
@@ -186,7 +180,7 @@ function crearMenu(panel, permitidos, agente, hojaMenu) {
   interruptor.type = "button";
   interruptor.className = "interruptor";
   interruptor.title = interruptor.ariaLabel = "Abrir/Cerrar Menú";
-  interruptor.insertAdjacentHTML("beforeend", LOGO);
+  interruptor.append(icono("chispa"));
   ul.append(fila(interruptor));
   const lista = permitidos ? MENU.filter((b) => permitidos.includes(b.id)) : MENU;
   const botones = [];
@@ -202,7 +196,7 @@ function crearMenu(panel, permitidos, agente, hojaMenu) {
     boton.dataset.chispaMenu = def.id;
     boton.title = boton.ariaLabel = nombre;
     boton.setAttribute("aria-pressed", "false");
-    boton.insertAdjacentHTML("beforeend", ICONOS[def.id]);
+    boton.append(icono(def.id));
     boton.addEventListener("click", () => panel.abrir({ ...def, nombre }));
     const li = fila(boton);
     li.style.setProperty("--n", n);
@@ -214,7 +208,7 @@ function crearMenu(panel, permitidos, agente, hojaMenu) {
   const botonAgente = document.createElement("button");
   botonAgente.type = "button";
   botonAgente.dataset.chispaAgente = "";
-  botonAgente.insertAdjacentHTML("beforeend", ICONO_AGENTE);
+  botonAgente.append(icono("agente-chat"));
   const ponerBotonPie = () => {
     const pie = document.querySelector("footer");
     if (!pie) return;
