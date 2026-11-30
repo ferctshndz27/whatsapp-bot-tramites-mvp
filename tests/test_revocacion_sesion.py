@@ -36,6 +36,7 @@ después de la baja.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 
 import bcrypt
 import pytest
@@ -372,15 +373,13 @@ def _stream_del_crm(cliente: TestClient, disparar, segundos: float = 5.0) -> tup
             un_trozo.cancel()
             assert hecho, f"ni aviso ni cierre en {segundos} s"
             # El trozo final llega un tick antes de que la respuesta acabe de recogerse.
-            try:
+            with contextlib.suppress(TimeoutError):  # sigue abierto: eso es lo que se reporta
                 await asyncio.wait_for(asyncio.shield(tarea), 1.0)
-            except asyncio.TimeoutError:
-                pass  # sigue abierto: eso es lo que se reporta
             if tarea.done():
                 tarea.result()  # una tarea que MURIÓ no es un stream que se cerró solo
             crudo = b"".join(trozos).decode()
             return (
-                [l.removeprefix("event: ") for l in crudo.splitlines() if l.startswith("event: ")],
+                [linea.removeprefix("event: ") for linea in crudo.splitlines() if linea.startswith("event: ")],
                 tarea.done(),
             )
         finally:

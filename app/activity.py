@@ -9,11 +9,10 @@ completo y pueden abrir el histórico de cualquiera.
 import logging
 import math
 from collections import Counter
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
-from app.templating import BUSINESS_TZ, templates
 from sqlalchemy import func
 from sqlmodel import select
 
@@ -29,6 +28,7 @@ from app.models import (
     TicketStatus,
     User,
 )
+from app.templating import BUSINESS_TZ, templates
 
 logger = logging.getLogger(__name__)
 
@@ -128,12 +128,11 @@ def _period_starts_utc(now: datetime | None = None) -> dict[str, datetime]:
     day = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
     week = day - timedelta(days=day.weekday())
     month = day.replace(day=1)
-    to_utc = lambda dt: dt.astimezone(timezone.utc).replace(tzinfo=None)  # noqa: E731
-    return {"day": to_utc(day), "week": to_utc(week), "month": to_utc(month)}
+    return {"day": _as_naive_utc(day), "week": _as_naive_utc(week), "month": _as_naive_utc(month)}
 
 
 def _as_naive_utc(dt: datetime) -> datetime:
-    return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+    return dt.astimezone(UTC).replace(tzinfo=None) if dt.tzinfo else dt
 
 
 def _cierres(office_id: int | None):
@@ -201,7 +200,7 @@ def daily_dispatches(
     for act in rows:
         local_day = (
             _as_naive_utc(act.created_at)
-            .replace(tzinfo=timezone.utc)
+            .replace(tzinfo=UTC)
             .astimezone(BUSINESS_TZ)
             .date()
         )
@@ -251,7 +250,7 @@ def primera_respuesta_diaria(
     for t in tickets:
         local_day = (
             _as_naive_utc(t.created_at)
-            .replace(tzinfo=timezone.utc)
+            .replace(tzinfo=UTC)
             .astimezone(BUSINESS_TZ)
             .date()
         )
@@ -261,7 +260,7 @@ def primera_respuesta_diaria(
     out = []
     for d, valores in por_dia.items():
         m = _mediana(valores)
-        minutos = int(round(m)) if m is not None else 0
+        minutos = round(m) if m is not None else 0
         out.append(
             {"date": d, "total": minutos, "by_user": {"mediana": minutos}, "n": len(valores)}
         )
@@ -308,7 +307,7 @@ def operacion_stats(session, office_id: int | None = None) -> dict:
     med_espera = _mediana(espera_min)
     med_resolucion = _mediana(resolucion_h)
     return {
-        "espera_mediana_min": int(round(med_espera)) if med_espera is not None else None,
+        "espera_mediana_min": round(med_espera) if med_espera is not None else None,
         "espera_n": len(espera_min),
         "resolucion_mediana_h": round(med_resolucion, 1) if med_resolucion is not None else None,
         "resolucion_n": len(resolucion_h),
@@ -341,8 +340,8 @@ def _rango_utc(start: date, end: date) -> tuple[datetime, datetime]:
     desde = datetime.combine(start, time.min, tzinfo=BUSINESS_TZ)
     hasta = datetime.combine(end + timedelta(days=1), time.min, tzinfo=BUSINESS_TZ)
     return (
-        desde.astimezone(timezone.utc).replace(tzinfo=None),
-        hasta.astimezone(timezone.utc).replace(tzinfo=None),
+        desde.astimezone(UTC).replace(tzinfo=None),
+        hasta.astimezone(UTC).replace(tzinfo=None),
     )
 
 
@@ -372,7 +371,7 @@ def carga_abierta(session, office_id: int | None = None) -> dict[str | None, int
         )
         .group_by(Ticket.assigned_to)
     ).all()
-    return {asesor: n for asesor, n in filas}
+    return dict(filas)
 
 
 def _aviso_cobro_servicio(hoy: date) -> dict:

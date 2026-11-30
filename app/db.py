@@ -1,8 +1,8 @@
 import logging
 
 from sqlalchemy import MetaData, Table, event, func, inspect, select, table, text
-from sqlalchemy.schema import DropTable
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.schema import DropTable
 from sqlmodel import Session, SQLModel, create_engine
 
 # Importar los modelos aquí es lo que puebla SQLModel.metadata: sin esto,
@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel, create_engine
 # app.models por su cuenta. El arranque web funcionaba de rebote, pero el cron
 # (`python -m app.jobs`) llama init_db() ANTES de importar los módulos que
 # traen los modelos: creaba cero tablas y las alertas fallaban en silencio.
-from app import models  # noqa: F401
+from app import models
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -179,24 +179,24 @@ _CLIENT_COLUMNS_ADDED_AFTER_LAUNCH = {
 # OXXO el cliente paga días después, cuando el folio ya se cerró y el bot
 # fabricó uno nuevo — un candado por ticket_id no vería nada.
 _COBRANZA_INDEXES = (
-    "CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_vivo "
-    "ON cobro(llave_cobro_vivo) WHERE llave_cobro_vivo IS NOT NULL",
+    ("CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_vivo "
+    "ON cobro(llave_cobro_vivo) WHERE llave_cobro_vivo IS NOT NULL"),
     # Mata el F5 y el doble clic en "Generar cobro".
-    "CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_generacion "
-    "ON cobro(llave_generacion) WHERE llave_generacion IS NOT NULL",
+    ("CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_generacion "
+    "ON cobro(llave_generacion) WHERE llave_generacion IS NOT NULL"),
     # Impiden que dos cobros reclamen el mismo objeto de Stripe al resolver un evento.
-    "CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_payment_intent "
-    "ON cobro(stripe_payment_intent_id) WHERE stripe_payment_intent_id IS NOT NULL",
-    "CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_session "
-    "ON cobro(stripe_checkout_session_id) WHERE stripe_checkout_session_id IS NOT NULL",
+    ("CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_payment_intent "
+    "ON cobro(stripe_payment_intent_id) WHERE stripe_payment_intent_id IS NOT NULL"),
+    ("CREATE UNIQUE INDEX IF NOT EXISTS ux_cobro_session "
+    "ON cobro(stripe_checkout_session_id) WHERE stripe_checkout_session_id IS NOT NULL"),
     # Un solo intento en vuelo por cobro: si el proceso murió sin saber si Stripe
     # alcanzó a crear el instrumento, nadie puede lanzar otro hasta resolverlo.
-    "CREATE UNIQUE INDEX IF NOT EXISTS ux_intento_vivo "
-    "ON intentocobro(cobro_id) WHERE estado = 'enviando'",
+    ("CREATE UNIQUE INDEX IF NOT EXISTS ux_intento_vivo "
+    "ON intentocobro(cobro_id) WHERE estado = 'enviando'"),
     # La cola del barrido de reconciliación: filtra por estado y ordena por
     # reconciliado_at para rotar. Sin él, cada noche es un scan de cobro.
-    "CREATE INDEX IF NOT EXISTS ix_cobro_reconciliacion "
-    "ON cobro(estado, reconciliado_at)",
+    ("CREATE INDEX IF NOT EXISTS ix_cobro_reconciliacion "
+    "ON cobro(estado, reconciliado_at)"),
 )
 
 
@@ -236,8 +236,8 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
     # Antes de la siembra: con la columna retirada todavía NOT NULL, hasta el
     # INSERT de Tlaxcala revienta.
-    for table, columns in _COLUMNS_RETIRED.items():
-        _drop_retired_columns(table, columns)
+    for tabla, columns in _COLUMNS_RETIRED.items():
+        _drop_retired_columns(tabla, columns)
     # SPEC §7: la oficina 1 existe ANTES de que ninguna tabla reciba office_id.
     _seed_office_tlaxcala()
     _add_missing_columns("message", _MESSAGE_COLUMNS_ADDED_AFTER_LAUNCH)
@@ -250,10 +250,10 @@ def init_db() -> None:
     _add_missing_columns("clientemensualidad", _CLIENTEMENSUALIDAD_COLUMNS_ADDED_AFTER_LAUNCH)
     _add_missing_columns("plancobro", _PLANCOBRO_COLUMNS_ADDED_AFTER_LAUNCH)
     _seed_crm_etapas()
-    for table in _TABLES_NEEDING_HABILITADO:
-        _add_missing_columns(table, _HABILITADO_COLUMN)
-    for table in _TABLES_NEEDING_OFFICE:
-        _add_missing_columns(table, _OFFICE_COLUMN)
+    for tabla in _TABLES_NEEDING_HABILITADO:
+        _add_missing_columns(tabla, _HABILITADO_COLUMN)
+    for tabla in _TABLES_NEEDING_OFFICE:
+        _add_missing_columns(tabla, _OFFICE_COLUMN)
     with engine.begin() as conn:
         # Respaldo contra webhooks duplicados concurrentes: el chequeo en
         # conversation._already_processed cubre el caso normal; este índice
@@ -303,18 +303,18 @@ def init_db() -> None:
         # únicos (dos asesores no duplican a la misma persona); un código de cuenta vivo por oficina; un periodo
         # vivo por cuenta (sin doble cobro del mes); un par asesor-cuenta vivo y UN solo responsable.
         for _sql in (
-            "CREATE UNIQUE INDEX IF NOT EXISTS ux_clientemensualidad_curp "
-            "ON clientemensualidad(curp) WHERE habilitado = 1 AND curp IS NOT NULL",
-            "CREATE UNIQUE INDEX IF NOT EXISTS ux_clientemensualidad_nss "
-            "ON clientemensualidad(nss) WHERE habilitado = 1 AND nss IS NOT NULL",
-            "CREATE UNIQUE INDEX IF NOT EXISTS ux_cuentacobranza_codigo "
-            "ON cuentacobranza(office_id, codigo) WHERE habilitado = 1",
-            "CREATE UNIQUE INDEX IF NOT EXISTS ux_mensualidad_periodo_vivo "
-            "ON mensualidad(cuenta_id, periodo) WHERE habilitado = 1",
-            "CREATE UNIQUE INDEX IF NOT EXISTS ux_mensualidadasesor_vivo "
-            "ON mensualidadasesor(cuenta_id, username) WHERE habilitado = 1",
-            "CREATE UNIQUE INDEX IF NOT EXISTS ux_mensualidadasesor_responsable "
-            "ON mensualidadasesor(cuenta_id) WHERE habilitado = 1 AND rol = 'responsable'",
+            ("CREATE UNIQUE INDEX IF NOT EXISTS ux_clientemensualidad_curp "
+            "ON clientemensualidad(curp) WHERE habilitado = 1 AND curp IS NOT NULL"),
+            ("CREATE UNIQUE INDEX IF NOT EXISTS ux_clientemensualidad_nss "
+            "ON clientemensualidad(nss) WHERE habilitado = 1 AND nss IS NOT NULL"),
+            ("CREATE UNIQUE INDEX IF NOT EXISTS ux_cuentacobranza_codigo "
+            "ON cuentacobranza(office_id, codigo) WHERE habilitado = 1"),
+            ("CREATE UNIQUE INDEX IF NOT EXISTS ux_mensualidad_periodo_vivo "
+            "ON mensualidad(cuenta_id, periodo) WHERE habilitado = 1"),
+            ("CREATE UNIQUE INDEX IF NOT EXISTS ux_mensualidadasesor_vivo "
+            "ON mensualidadasesor(cuenta_id, username) WHERE habilitado = 1"),
+            ("CREATE UNIQUE INDEX IF NOT EXISTS ux_mensualidadasesor_responsable "
+            "ON mensualidadasesor(cuenta_id) WHERE habilitado = 1 AND rol = 'responsable'"),
         ):
             conn.execute(text(_sql))
         # Tablero personal del CRM (app/tablero.py). Una copia por (persona, etapa
@@ -406,7 +406,7 @@ def _seed_office_tlaxcala() -> None:
                     # slug y la fila 1 sigue sin existir, así que todo office_id
                     # del histórico apunta a la nada. Silenciarlo lo volvería
                     # invisible arranque tras arranque.
-                    logger.error(
+                    logger.exception(
                         "No se pudo sembrar la oficina %s (Tlaxcala): el nombre o el slug "
                         "ya los tiene otra fila. Todo office_id del histórico apunta a una "
                         "oficina inexistente hasta que se corrija a mano.",

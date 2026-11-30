@@ -31,6 +31,7 @@ from pathlib import Path
 from sqlmodel import func, select
 
 from app.models import Direction, Message
+from app.templating import BUSINESS_TZ
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,8 @@ def tarjeta_vigente(cuando: date | None = None) -> dict | None:
     tarjetas = RATE_CARD.get("tarjetas") or []
     if not tarjetas:
         return None
-    cuando = cuando or datetime.now().date()
+    # El día del negocio: en el contenedor TZ ya es CDMX, pero no se depende del reloj de la máquina.
+    cuando = cuando or datetime.now(BUSINESS_TZ).date()
     candidatas = [
         t
         for t in tarjetas

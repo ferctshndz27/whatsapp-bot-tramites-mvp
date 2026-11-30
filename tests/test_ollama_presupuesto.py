@@ -13,6 +13,7 @@ POST real se sustituye: lo que importa es SI se llama y con qué timeout.
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 
@@ -156,10 +157,8 @@ def test_un_acierto_reinicia_la_cuenta_de_timeouts(monkeypatch):
 
     monkeypatch.setattr(httpx, "post", _post)
     for _ in range(6):
-        try:
+        with contextlib.suppress(httpx.ReadTimeout):
             nlu.ollama_chat(MENSAJES)
-        except httpx.ReadTimeout:
-            pass
         nlu.reiniciar_turno()
     assert not nlu._en_pausa(), "dos timeouts con un acierto en medio no deben pausar"
 

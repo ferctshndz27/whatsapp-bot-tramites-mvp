@@ -16,8 +16,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from sqlmodel import select
 
-from app import autocobro, stripe_client
-from app import autocobro_terminos as terminos
+from app import autocobro, autocobro_terminos as terminos, stripe_client
 from app.authlog import client_ip
 from app.autocobro import EstadoLiga
 from app.config import settings
@@ -72,7 +71,7 @@ def _stripe_listo() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Términos (F2)
+# Términos — fase F2
 # ---------------------------------------------------------------------------
 
 
@@ -112,7 +111,7 @@ def ver_liga(request: Request, token: str):
         return _mensaje(request, "🛠️", "Por ahora no podemos registrar tu tarjeta",
                         "Avisa a tu asesor; en cuanto esté listo te manda la liga otra vez.", 503)
     with get_session() as session:
-        estado, liga, plan = autocobro.abrir_liga(session, token)
+        estado, _liga, plan = autocobro.abrir_liga(session, token)
         if estado is not EstadoLiga.OK:
             session.commit()  # la apertura de una liga bloqueada también cuenta
             return _de_estado(request, estado)

@@ -22,6 +22,7 @@ PATH) y QA_PYTHON (def. .venv/bin/python).
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import http.server
 import json
@@ -67,7 +68,7 @@ def hasta(fn, timeout: float = 15, intervalo: float = 0.25):
     while True:
         try:
             valor = fn()
-        except Exception:
+        except Exception:  # noqa: BLE001 — sondeo: cualquier fallo cuenta como «todavía no»
             valor = None
         if valor or time.monotonic() > fin:
             return valor
@@ -100,7 +101,7 @@ class Mantenimiento(http.server.BaseHTTPRequestHandler):
         self.send_response(503)
         self.send_header("content-type", "text/plain; charset=utf-8")
         self.end_headers()
-        self.wfile.write("en mantenimiento".encode())
+        self.wfile.write(b"en mantenimiento")
 
     def log_message(self, format, *args):  # noqa: A002 (el nombre lo pone http.server)
         pass
@@ -139,10 +140,9 @@ class Marionette:
 
     def cerrar(self) -> None:
         if self.sesion:
-            try:
+            # Cerrar es de mejor esfuerzo: el veredicto ya está dado y geckodriver muere con el juez.
+            with contextlib.suppress(Exception):
                 self._pedir("DELETE", f"/session/{self.sesion}", timeout=20)
-            except Exception:
-                pass
 
 
 # En el contexto «chrome»: el panel lateral es un <browser> dentro de webext-panels.xhtml.
@@ -206,7 +206,7 @@ def main() -> int:
     salida = EXT / "dist" / f"juez-firefox-{os.getpid()}"
     env = {
         **os.environ,
-        **{k: "" for k in VACIAS},
+        **dict.fromkeys(VACIAS, ""),
         "DB_PATH": str(dir_tmp / "juez.db"), "MEDIA_DIR": str(dir_tmp / "media"), "SECURE_COOKIES": "0",
         "SESSION_SECRET": "juez-ext-cse-no-usar", "GEOIP_ENABLED": "0", "ALTA_MANUAL_ENABLED": "0", "RAG_ENABLED": "0",
         "CRM_QA_REPO": str(REPO), "CRM_QA_CLAVE": CLAVE, "PYTHONUNBUFFERED": "1",
@@ -215,7 +215,7 @@ def main() -> int:
     mantenimiento = None
     ff = None
     try:
-        siembra = subprocess.run([PYTHON, str(REPO / "scripts" / "qa_crm_seed.py")], cwd=REPO, env=env, capture_output=True, text=True)
+        siembra = subprocess.run([PYTHON, str(REPO / "scripts" / "qa_crm_seed.py")], cwd=REPO, env=env, check=False, capture_output=True, text=True)
         if siembra.returncode:
             raise RuntimeError(f"la siembra falló:\n{siembra.stdout}{siembra.stderr}")
 
@@ -224,7 +224,7 @@ def main() -> int:
         # Firefox de snap no lee carpetas ocultas de HOME (ahí suele caer TMPDIR) ni el /tmp del
         # sistema: la extensión se arma dentro de ext-cse/dist, que git ignora.
         armado = subprocess.run([PYTHON, str(EXT / "construir.py"), "--crm", crm, "--navegador", "firefox", "--salida", str(salida)],
-                                capture_output=True, text=True)
+                                check=False, capture_output=True, text=True)
         if armado.returncode:
             raise RuntimeError(f"construir.py falló:\n{armado.stderr}")
         # Se instala el zip que se entrega (E5), no la carpeta, y la carpeta se borra para que no
@@ -392,6 +392,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except Exception as error:  # el juez reporta y sale en 1: nunca deja procesos colgados
+    except Exception as error:  # noqa: BLE001 — el juez reporta y sale en 1: nunca deja procesos colgados
         print(f"❌ {error}", file=sys.stderr)
         sys.exit(1)

@@ -33,10 +33,12 @@ bcrypt==4.2.1
 itsdangerous==2.2.0
 # 1.2.2: CVE-2026-28684 (set_key seguía symlinks). Aquí solo se lee el .env.
 python-dotenv==1.2.2
-pytest==8.3.4
 pymssql==2.3.2
 # 50.0.0 cubre las siete de la 45.x, tres Altas (CVE-2026-69247/69249/26007)
 # y la OpenSSL vulnerable embebida en las wheels (GHSA-537c-gmf6-5ccf).
 cryptography==50.0.0
-anthropic>=0.92.0
-rapidfuzz>=3.0
+# Fijos desde la auditoría 2026-11-26: con `>=` dos builds del MISMO commit podían instalar versiones
+# distintas, y rapidfuzz decide la capa difusa del NLU (FUZZY_THRESHOLD). Además, lo que no lleva
+# `==` no lo revisa deploy/verificar-deploy.sh contra el pip freeze del contenedor.
+anthropic==2.14.0
+rapidfuzz==3.14.6

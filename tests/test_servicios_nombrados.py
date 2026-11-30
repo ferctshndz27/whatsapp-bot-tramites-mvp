@@ -32,7 +32,7 @@ def _ids(servicios) -> list[str]:
 def semilla(monkeypatch):
     nuevo = Catalog(SEED_PATH)
     monkeypatch.setattr(nlu, "catalog", nuevo)
-    nuevo.categories
+    _ = nuevo.categories  # el primer acceso siembra el catálogo nuevo
     return nuevo
 
 

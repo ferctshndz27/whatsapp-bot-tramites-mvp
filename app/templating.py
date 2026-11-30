@@ -8,7 +8,7 @@ mismas dos líneas duplicadas en 13 módulos). Aquí vive UNO solo, con:
 """
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -32,7 +32,7 @@ def local_dt(value: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:
     if value is None:
         return ""
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
+        value = value.replace(tzinfo=UTC)
     return value.astimezone(BUSINESS_TZ).strftime(fmt)
 
 
@@ -73,11 +73,3 @@ templates.env.globals["formato_monto"] = formato_monto
 # tienen por construcción.
 templates.env.globals["antiguedad"] = antiguedad
 templates.env.filters["local"] = local_dt
-
-
-if __name__ == "__main__":  # pragma: no cover
-    # Check: 00:32 UTC del 25-jul debe verse como 18:32 del 24-jul en CDMX (-6 h).
-    _utc = datetime(2026, 7, 25, 0, 32)
-    assert local_dt(_utc) == "2026-07-24 18:32", local_dt(_utc)
-    assert local_dt(None) == ""
-    print("ok")

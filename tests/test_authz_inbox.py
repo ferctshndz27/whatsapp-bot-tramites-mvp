@@ -20,7 +20,7 @@ que bloqueara a TODO el mundo dejaría el archivo en verde.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -43,7 +43,7 @@ def _folio(session, *, assigned_to, status, habilitado=True, hace_horas=0) -> Ti
     t = Ticket(
         phone=CLIENTE, category="Servicios básicos", service_id="curp", service_name="CURP",
         price_info="$80", assigned_to=assigned_to, status=status, habilitado=habilitado,
-        created_at=datetime.now(timezone.utc) - timedelta(hours=hace_horas),
+        created_at=datetime.now(UTC) - timedelta(hours=hace_horas),
     )
     session.add(t)
     session.commit()
@@ -62,7 +62,7 @@ def escenario(session, monkeypatch):
     session.add(Client(phone=CLIENTE, name="Cliente"))
     session.add(Conversation(phone=CLIENTE, state="escalado"))
     session.add(Message(phone=CLIENTE, direction=Direction.IN, body="hola",
-                        created_at=datetime.now(timezone.utc) - timedelta(minutes=5)))
+                        created_at=datetime.now(UTC) - timedelta(minutes=5)))
     session.add(User(username="jefa", password_hash="x", is_admin=True))
     session.add(User(username="ana", password_hash="x"))
     session.add(User(username="bob", password_hash="x"))
@@ -152,7 +152,7 @@ def test_sin_folio_o_sin_ficha_el_colaborador_no_escribe_y_el_admin_si(escenario
     sin_ficha = "5215599990000"
     session.add(Conversation(phone=sin_ficha, state="escalado"))
     session.add(Message(phone=sin_ficha, direction=Direction.IN, body="?",
-                        created_at=datetime.now(timezone.utc) - timedelta(minutes=1)))
+                        created_at=datetime.now(UTC) - timedelta(minutes=1)))
     session.commit()
     r = inbox_send(_request("ana"), sin_ficha, body="hola")
     assert r.headers["location"] == "/" and escenario == ["hola, soy la jefa"], "sin ficha, ana escribió"

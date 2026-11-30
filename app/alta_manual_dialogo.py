@@ -38,8 +38,8 @@ from app.catalog import catalog
 from app.clients import MAX_NOMBRE
 from app.conversation import (
     ALTA_ASIGNADO,
-    ALTA_CONSENT,
     ALTA_CONFIRMA,
+    ALTA_CONSENT,
     ALTA_NOMBRE,
     ALTA_NUMERO,
     ALTA_RESUMEN,
@@ -228,9 +228,9 @@ def _paso_asignado(session, conv, ctx, text) -> list[str]:
     quien = "ti" if elegido == ctx["colaborador"] else elegido
     nuevo = "" if ctx.get("nombre") and session.get(Client, ctx["cliente"]) else " (cliente nuevo)"
     return [
-        f"Resumen:\n• Cliente: {ctx['nombre']} · {ctx['cliente']}{nuevo}\n"
+        (f"Resumen:\n• Cliente: {ctx['nombre']} · {ctx['cliente']}{nuevo}\n"
         f"• Trámite: {servicio.name if servicio else ctx['servicio']}\n• Asignado a: {quien}\n"
-        f"• Material: {ctx.get('total', 0)} mensaje(s)\n¿Lo creo?"
+        f"• Material: {ctx.get('total', 0)} mensaje(s)\n¿Lo creo?")
     ]
 
 
@@ -275,9 +275,9 @@ def _paso_consent(session, conv, ctx, text) -> list[str]:
 def _pide_consent(session, conv, ctx) -> list[str]:
     _set_state(session, conv, ALTA_CONSENT, ctx)
     return [
-        "El cliente habló contigo, no conmigo: no tengo ventana para escribirle desde mi número. "
+        ("El cliente habló contigo, no conmigo: no tengo ventana para escribirle desde mi número. "
         "¿Aceptó que lo contactemos desde ese número? Responde Sí (para invitarlo) o No "
-        "(creo el folio sin invitación), o Cancelar para descartar todo."
+        "(creo el folio sin invitación), o Cancelar para descartar todo.")
     ]
 
 
@@ -311,7 +311,7 @@ def _crear_folio(session, conv, ctx) -> list[str]:
 
 def _rechazo(session, conv, ctx, exc: FolioManualError) -> list[str]:
     if exc.codigo == "repetido":
-        return [f"Ese cliente ya tiene el folio #{exc.folio_id} de ese trámite."] + _lista_servicios(session, conv, ctx, 0)
+        return [f"Ese cliente ya tiene el folio #{exc.folio_id} de ese trámite.", *_lista_servicios(session, conv, ctx, 0)]
     if exc.codigo == "nombre":
         _avanzar(session, conv, ALTA_NOMBRE, ctx)
         return ["Falta el nombre del cliente. ¿Cómo se llama?"]

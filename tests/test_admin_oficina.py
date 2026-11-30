@@ -25,10 +25,23 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
 import app.db as db
+from app import activity
+from app.audit import log_admin
 from app.auth import alcance, is_admin_global
 from app.config import settings
 from app.main import app
-from app.models import Client, Cobro, Invitation, Office, Ticket, TicketStatus, User
+from app.models import (
+    Client,
+    Cobro,
+    Invitation,
+    LoginEvent,
+    Office,
+    SavedReply,
+    Ticket,
+    TicketActivity,
+    TicketStatus,
+    User,
+)
 
 CLAVE = "clave-de-prueba"
 HASH = bcrypt.hashpw(CLAVE.encode(), bcrypt.gensalt(rounds=4)).decode()
@@ -325,10 +338,6 @@ def test_los_admins_que_ya_existen_siguen_siendo_globales(tmp_path, monkeypatch)
 
 
 # --- Parte 2: actividad, bitácora, accesos y reportes, acotados ------------------
-
-from app import activity  # noqa: E402
-from app.audit import log_admin  # noqa: E402
-from app.models import LoginEvent, SavedReply, TicketActivity  # noqa: E402
 
 
 def _folio(oficina: int) -> int:

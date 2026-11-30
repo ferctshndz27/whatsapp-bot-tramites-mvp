@@ -48,7 +48,7 @@ def test_ningun_campo_de_texto_obligatorio_deja_al_navegador_con_un_422():
             if not isinstance(campo.field_info, params.Form):
                 continue
             if campo.field_info.is_required() and campo.field_info.annotation is str:
-                culpables.append(f"{sorted(ruta.methods)[0]} {ruta.path} · {campo.name}")
+                culpables.append(f"{min(ruta.methods)} {ruta.path} · {campo.name}")
     assert not culpables, (
         "campos `str = Form(...)`: un vacío contesta 422 en vez del formulario con su mensaje. "
         "Decláralos `str = Form(\"\")` y valida el vacío en el handler:\n  " + "\n  ".join(culpables)

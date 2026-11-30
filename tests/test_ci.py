@@ -23,6 +23,15 @@ def _texto() -> str:
     return WORKFLOW.read_text(encoding="utf-8")
 
 
+def _needs_de_promote() -> str:
+    """Lo que `promote` declara en `needs`, tal cual."""
+    bloque = re.search(r"^\s*promote:\s*$(.*?)(?=^\s{2}\w+:\s*$|\Z)", _texto(), re.M | re.S)
+    assert bloque, "no se encontró el job `promote` en el workflow"
+    needs = re.search(r"needs:\s*(.+)", bloque.group(1))
+    assert needs, "`promote` ya no declara `needs`: correría en paralelo con las pruebas"
+    return needs.group(1)
+
+
 def test_ci_construye_la_imagen():
     """REGLA: `pytest` verde NO significa que la imagen construya.
 
@@ -47,18 +56,23 @@ def test_promote_espera_al_build_y_a_las_pruebas():
     build BLOQUEA. El precio aceptado es que una caída de Docker Hub detenga los
     deploys; a cambio, un build roto no llega nunca a la rama que el VPS sigue.
     """
-    bloque = re.search(r"^\s*promote:\s*$(.*?)(?=^\s{2}\w+:\s*$|\Z)", _texto(), re.M | re.S)
-    assert bloque, "no se encontró el job `promote` en el workflow"
-
-    needs = re.search(r"needs:\s*(.+)", bloque.group(1))
-    assert needs, "`promote` ya no declara `needs`: correría en paralelo con las pruebas"
-
-    declarado = needs.group(1)
+    declarado = _needs_de_promote()
     assert "test" in declarado, "`promote` dejó de esperar a las pruebas"
     assert "build" in declarado, (
         f"`promote` ya no espera al build (needs: {declarado.strip()}). Si fue a propósito, "
         "es una decisión de seguridad del deploy: cámbiala aquí también y di por qué."
     )
+
+
+def test_ruff_es_puerta_y_promote_la_espera():
+    """REGLA: ruff bloquea igual que pytest (auditoría 2026-11-26).
+
+    La auditoría dejó el repo en cero avisos contra ruff.toml. Un job de lint que se pone rojo sin
+    detener `promote` es otro verde decorativo, y los avisos vuelven a juntarse en silencio. El job
+    corre ci/ruff.sh, el mismo guion que la etapa «ruff» de Jenkins: la puerta se define una vez.
+    """
+    assert re.search(r"^\s*run:\s*ci/ruff\.sh\s*$", _texto(), re.M), "el workflow ya no corre ci/ruff.sh"
+    assert "lint" in _needs_de_promote(), "`promote` dejó de esperar a ruff (el job `lint`)"
 
 
 def test_promote_no_fuerza_la_rama_production():

@@ -20,6 +20,7 @@ Por eso todo aquí corre sobre el fixture local `engine_produccion`: archivo
 temporal + los PRAGMA reales (WAL, busy_timeout) + `init_db()` completo.
 """
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -219,10 +220,8 @@ def _payload_texto(phone: str, wamid: str, texto: str) -> bytes:
 def _esperar(barrera: threading.Barrier) -> None:
     """Punto de encuentro. Si el otro hilo murió antes de llegar, se sigue de
     largo en vez de colgar la suite (la aserción del test dirá qué pasó)."""
-    try:
+    with contextlib.suppress(threading.BrokenBarrierError):
         barrera.wait(timeout=BARRERA_TIMEOUT)
-    except threading.BrokenBarrierError:
-        pass
 
 
 def en_paralelo(fn, n: int):

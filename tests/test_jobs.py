@@ -110,7 +110,7 @@ def mineria_lista(monkeypatch, infra_sana):
 
     llamadas: list[tuple[str, str]] = []
 
-    def _espia(self, service_id, synonym, admin="sistema"):  # noqa: ANN001
+    def _espia(self, service_id, synonym, admin="sistema"):
         llamadas.append((service_id, synonym))
         return None
 
@@ -291,7 +291,7 @@ def _correr_el_cron(tmp_path, barrido):
         cj.barrer_todo = lambda: {barrido!r}
         runpy.run_module("app.jobs", run_name="__main__")
     """)
-    return subprocess.run(
+    return subprocess.run(  # noqa: PLW1510 — quien llama juzga el returncode
         [sys.executable, "-c", guion],
         capture_output=True, text=True, timeout=180, cwd=str(_RAIZ),
         env={**os.environ, "DB_PATH": str(tmp_path / "cron.db"), "MSSQL_HOST": ""},

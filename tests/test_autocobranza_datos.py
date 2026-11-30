@@ -122,7 +122,7 @@ def test_la_liga_no_se_espeja_porque_su_hash_es_un_secreto_de_acceso():
 
 def test_el_espejo_del_plan_lleva_las_columnas_nuevas_en_su_dict():
     cols = archive._COLUMNS_ADDED_AFTER_LAUNCH["planes_cobro"]
-    assert COLUMNAS_NUEVAS_DEL_PLAN <= set(cols)
+    assert set(cols) >= COLUMNAS_NUEVAS_DEL_PLAN
     campos = inspect.getsource(archive.archive_plan_cobro)
     for c in COLUMNAS_NUEVAS_DEL_PLAN:
         assert f'"{c}"' in campos, f"archive_plan_cobro no manda {c}"
@@ -161,7 +161,7 @@ def test_la_migracion_agrega_las_columnas_nuevas_sin_perder_la_fila(base_vieja):
         fila = conn.execute(
             text("SELECT concepto, monto_total_centavos, saldo_pendiente_centavos FROM plancobro")
         ).one()
-    assert COLUMNAS_NUEVAS_DEL_PLAN <= cols
+    assert cols >= COLUMNAS_NUEVAS_DEL_PLAN
     assert fila == ("prueba", None, None), "NULL es «sin tope todavía»: no se inventa un monto"
 
 

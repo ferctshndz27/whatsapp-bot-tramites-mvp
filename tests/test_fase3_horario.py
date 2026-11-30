@@ -365,7 +365,7 @@ def test_la_lista_de_festivos_no_se_ha_quedado_corta():
     fechas = sorted(horario.HORARIO.get("excepciones") or {})
     assert fechas, "no hay ni un festivo cargado"
     ultimo = date.fromisoformat(fechas[-1])
-    margen = date.today() + timedelta(days=182)
+    margen = datetime.now(BUSINESS_TZ).date() + timedelta(days=182)
     assert ultimo >= margen, (
         f"los festivos se acaban el {ultimo} y eso ya está a menos de seis meses. "
         f"Agrega el año siguiente en app/horario.json (ver el docstring de esta prueba)."

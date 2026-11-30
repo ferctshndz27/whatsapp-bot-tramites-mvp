@@ -41,7 +41,7 @@ Esqueleto prestado de tests/test_webhook.py (monkeypatch de `db.engine` para que
 del espejo). El DDL se copia en vez de importarse: `tests/` no es paquete.
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -67,15 +67,15 @@ TELEFONO = "5215500001234"
 
 # Periodos de reporte fijos: nada aquí depende de qué día se corran las pruebas.
 AGOSTO_2026 = (
-    datetime(2026, 8, 1, tzinfo=timezone.utc),
-    datetime(2026, 9, 1, tzinfo=timezone.utc),
+    datetime(2026, 8, 1, tzinfo=UTC),
+    datetime(2026, 9, 1, tzinfo=UTC),
 )
 OCTUBRE_2026 = (
-    datetime(2026, 10, 1, tzinfo=timezone.utc),
-    datetime(2026, 11, 1, tzinfo=timezone.utc),
+    datetime(2026, 10, 1, tzinfo=UTC),
+    datetime(2026, 11, 1, tzinfo=UTC),
 )
-DIA_DE_AGOSTO = datetime(2026, 8, 10, 12, 0, tzinfo=timezone.utc)
-DIA_DE_OCTUBRE = datetime(2026, 10, 5, 9, 0, tzinfo=timezone.utc)
+DIA_DE_AGOSTO = datetime(2026, 8, 10, 12, 0, tzinfo=UTC)
+DIA_DE_OCTUBRE = datetime(2026, 10, 5, 9, 0, tzinfo=UTC)
 
 # Rate card sintético. Las pruebas NO se atan a las cifras reales de
 # app/rate_card.json: ese archivo es dato editable —Meta puede moverlo hasta
@@ -634,7 +634,7 @@ def test_sin_entrante_no_hay_ventana_y_a_las_24_horas_exactas_ya_cerro():
     escribir libre. Y a las 24 h en punto ya cerró — dejar pasar el borde
     significa mandar un mensaje que Meta rechaza.
     """
-    ahora = datetime.now(timezone.utc)
+    ahora = datetime.now(UTC)
 
     assert ventana.abierta(None) is False
     assert ventana.abierta(ahora - timedelta(hours=24)) is False
@@ -646,7 +646,7 @@ def test_las_horas_restantes_nunca_son_negativas_y_el_texto_dice_cerrada():
     «cerrada». El asesor tiene que enterarse ANTES de escribir un mensaje largo
     que ya no va a salir.
     """
-    ahora = datetime.now(timezone.utc)
+    ahora = datetime.now(UTC)
 
     assert ventana.horas_restantes(None) == 0.0
     assert ventana.horas_restantes(ahora - timedelta(hours=48)) == 0.0
@@ -671,7 +671,7 @@ def test_la_ventana_se_calcula_sobre_el_ultimo_entrante_aunque_venga_sin_zona(
     Y la ventana la abre solo lo que ENTRA: un teléfono al que únicamente le
     hemos escrito nosotros no tiene ventana abierta.
     """
-    ahora = datetime.now(timezone.utc)
+    ahora = datetime.now(UTC)
     session.add(
         Message(phone=TELEFONO, direction=Direction.IN, body="quiero mi CURP",
                 created_at=ahora - timedelta(hours=2))

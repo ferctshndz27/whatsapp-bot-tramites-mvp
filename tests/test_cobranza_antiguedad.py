@@ -18,7 +18,7 @@ Lo que se defiende aquí, en orden de qué tan caro sale:
    asesor a gastar llamadas en un pago que es imposible.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy.pool import StaticPool
@@ -31,7 +31,7 @@ from app.models import Cobro, utcnow
 
 # Reloj fijo y AWARE. Fijo para que el umbral no dependa del día en que corra la
 # suite; aware porque es lo que devuelve utcnow() en producción.
-AHORA = datetime(2026, 9, 9, 12, 0, 0, tzinfo=timezone.utc)
+AHORA = datetime(2026, 9, 9, 12, 0, 0, tzinfo=UTC)
 
 
 @pytest.fixture()

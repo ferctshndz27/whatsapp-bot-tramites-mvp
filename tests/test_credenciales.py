@@ -374,7 +374,7 @@ def test_devuelve_str_nunca_none(monkeypatch, llave_maestra):
 def test_una_clave_desconocida_falla_ruidosa():
     """Un typo muere en el call site. Un "" mudo sería el fail-closed que
     descarta todo el tráfico sin decir por qué."""
-    with pytest.raises(KeyError, match="config.CREDENCIALES"):
+    with pytest.raises(KeyError, match=r"config\.CREDENCIALES"):
         credencial("WHATSAPP_TOKEM", office_id=OFICINA_TLAXCALA_ID)
 
 

@@ -13,8 +13,7 @@ import pytest
 from sqlmodel import select
 
 import app.db as db
-from app import alta_manual_barrido as barrido
-from app import messaging
+from app import alta_manual_barrido as barrido, messaging
 from app.alta_manual_barrido import MAX_INTENTOS, barrer_una_vez, pregunta_numero
 from app.config import settings
 from app.conversation import ALTA_LOTE, ALTA_NUMERO, CAPTURE_TTL_HOURS, handle_incoming
@@ -227,8 +226,9 @@ def test_un_mensaje_tras_la_pregunta_reabre_el_lote(s, enviados):
 def test_el_lifespan_arranca_y_cancela_el_barrido(monkeypatch):
     import asyncio
 
-    import app.main as main
     from fastapi.testclient import TestClient
+
+    import app.main as main
 
     estado = {"corrio": False, "cancelado": False}
 

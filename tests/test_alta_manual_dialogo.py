@@ -12,9 +12,9 @@ import pytest
 from sqlmodel import select
 
 import app.db as db
-from app import alta_manual_dialogo as dialogo
-from app import conversation
+from app import alta_manual_dialogo as dialogo, conversation
 from app.catalog import catalog
+from app.config import settings
 from app.conversation import (
     ALTA_ASIGNADO,
     ALTA_CONFIRMA,
@@ -26,7 +26,6 @@ from app.conversation import (
     handle_incoming,
     presentation,
 )
-from app.config import settings
 from app.models import Client, Conversation, Direction, Message, Ticket, TicketStatus, User
 
 COLAB = "525533334444"

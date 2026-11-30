@@ -23,13 +23,12 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.exc import IntegrityError
+from sqlmodel import select
 
 from app import cobranza
 from app.credenciales import credencial
 from app.db import get_session
-from sqlmodel import select
-
-from app.models import EventoPasarela, OFICINA_TLAXCALA_ID, Office
+from app.models import OFICINA_TLAXCALA_ID, EventoPasarela, Office
 
 logger = logging.getLogger(__name__)
 

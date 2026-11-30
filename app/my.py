@@ -7,22 +7,22 @@ de solicitudes queda para supervisión.
 """
 
 import logging
-from datetime import timedelta, timezone
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
-from app.templating import templates
 from sqlmodel import select
 
 from app import cobranza_panel
-from app.auth import is_admin, alcance
-from app.db import get_session
+from app.auth import alcance
 from app.clients import alias_por_telefono
+from app.db import get_session
 from app.inbox import build_conversation_items
-from app.utils import ruta_interna
-from app.ventana import WINDOW_HOURS, horas_restantes
 from app.models import FollowUp, Ticket, TicketStatus, User, utcnow
+from app.templating import templates
+from app.utils import ruta_interna
+from app.ventana import horas_restantes
 
 logger = logging.getLogger(__name__)
 

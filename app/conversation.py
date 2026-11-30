@@ -2,12 +2,11 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlmodel import Session, select
 
 from app import adjuntos, agent_tools, asignacion, codigos, formato_caso, horario, nlu, rag
-from app.formato_caso import FORMATO_MENSAJE, FORMATO_VACIO
 from app.catalog import (
     PAGE_SIZE,
     catalog,
@@ -17,9 +16,10 @@ from app.catalog import (
 )
 from app.config import settings
 from app.dinero import formato_monto, parse_monto
+from app.formato_caso import FORMATO_MENSAJE, FORMATO_VACIO
 from app.models import (
-    OFICINA_TLAXCALA_ID,
     CAPAS_EXTRA,
+    OFICINA_TLAXCALA_ID,
     PROVIDER_META,
     Client,
     ClientNote,
@@ -98,8 +98,8 @@ def _cancelar(session: Session, conv: Conversation) -> list[str]:
     """Cierra la solicitud en curso sin abrir folio. Lo anotado y los códigos se sueltan."""
     _set_state(session, conv, "menu_categoria")
     return [
-        "Listo, cancelé la solicitud y no abrí ningún folio 👍 "
-        "Cuando quieras, cuéntame qué necesitas o escribe *menu*."
+        ("Listo, cancelé la solicitud y no abrí ningún folio 👍 "
+        "Cuando quieras, cuéntame qué necesitas o escribe *menu*.")
     ]
 
 
@@ -521,11 +521,7 @@ def handle_incoming(
             replies = _escalate(session, client, conv, text, reply=ANNOYANCE_REPLY)
         elif pide_humano:
             replies = _escalate(session, client, conv, text)
-        elif (regla := _regla_del_folio(session, conv, text, normalized, entrante.id)) is not None:
-            replies, extraer = regla, False
-        elif (regla := _regla_del_formato(session, client, conv, text, normalized, entrante.id)) is not None:
-            replies, extraer = regla, False
-        elif (regla := _regla_de_la_revision(session, conv, text, normalized, entrante.id)) is not None:
+        elif (regla := _regla_del_folio(session, conv, text, normalized, entrante.id)) is not None or (regla := _regla_del_formato(session, client, conv, text, normalized, entrante.id)) is not None or (regla := _regla_de_la_revision(session, conv, text, normalized, entrante.id)) is not None:
             replies, extraer = regla, False
         else:
             replies = _dispatch(session, client, conv, text, normalized)
@@ -1193,7 +1189,7 @@ def _por_ligar(session: Session, phone: str, contexto: dict) -> list[Message]:
 def _naive_utc(momento: datetime) -> datetime:
     """SQLite devuelve datetimes naive y utcnow() es aware: se comparan ambos como naive-UTC."""
     if momento.tzinfo is not None:
-        return momento.astimezone(timezone.utc).replace(tzinfo=None)
+        return momento.astimezone(UTC).replace(tzinfo=None)
     return momento
 
 
@@ -1655,8 +1651,8 @@ def _confirmar_o_aclarar(
             opciones = _lista_con_salidas(empate, hay_anotados=False)
             carita = "" if prefijo else " 😊"  # el saludo del prefijo ya trae la suya
             return [
-                f"{prefijo}Tenemos varios trámites parecidos{carita} ¿Cuál necesitas? "
-                f"Responde con el número:\n{opciones}"
+                (f"{prefijo}Tenemos varios trámites parecidos{carita} ¿Cuál necesitas? "
+                f"Responde con el número:\n{opciones}")
             ]
         return _preguntar_cual(session, conv, empate, claros, text, prefijo)
     pendientes = _pendientes_por_aclarar(text, services)
@@ -1683,9 +1679,9 @@ def _preguntar_cual(
     lines = _lista_con_salidas(pendientes, hay_anotados=True)
     ya = ", ".join(f"'{s.name}'" for s in resueltos)
     return [
-        f"{prefijo}Voy anotando {ya} ✅\n\n"
+        (f"{prefijo}Voy anotando {ya} ✅\n\n"
         "También me pediste otro trámite y tenemos varios parecidos 😊 "
-        f"¿Cuál necesitas? Responde con el número:\n{lines}"
+        f"¿Cuál necesitas? Responde con el número:\n{lines}")
     ]
 
 
@@ -2582,8 +2578,8 @@ def _handle_sugerencia(session: Session, client: Client, conv: Conversation, tex
             _set_state(session, conv, "eligiendo_sugerencia", {**context, "reintento": True})
             lines = _lista_con_salidas(options, hay_anotados=True)
             return [
-                f"No identifiqué cuál de estos necesitas 🙏 Ya tengo anotado {anotados}.\n\n"
-                f"Responde con el número o el nombre:\n{lines}"
+                (f"No identifiqué cuál de estos necesitas 🙏 Ya tengo anotado {anotados}.\n\n"
+                f"Responde con el número o el nombre:\n{lines}")
             ]
         aviso = (
             "No identifiqué cuál de las opciones querías, así que por ahora la dejo fuera; "
@@ -2795,10 +2791,10 @@ def _captura_caducada(conv: Conversation) -> bool:
     naive-UTC antes de comparar (mismo criterio que app.alerts)."""
     updated = conv.updated_at
     if updated.tzinfo is not None:
-        updated = updated.astimezone(timezone.utc).replace(tzinfo=None)
+        updated = updated.astimezone(UTC).replace(tzinfo=None)
     limite = (
         (utcnow() - timedelta(hours=CAPTURE_TTL_HOURS))
-        .astimezone(timezone.utc)
+        .astimezone(UTC)
         .replace(tzinfo=None)
     )
     return updated < limite

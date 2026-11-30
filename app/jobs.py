@@ -31,7 +31,7 @@ def _evaluate_alerts_safe() -> dict:
     try:
         return evaluate_alerts()
     except Exception as exc:  # el cron reintenta mañana
-        logger.warning("Evaluación de alertas falló: %s", exc)
+        logger.warning("Evaluación de alertas falló: %s", exc, exc_info=True)
         return {"error": str(exc)}
 
 
@@ -44,7 +44,7 @@ def _barrer_cobranza_safe() -> dict:
     try:
         return barrer_todo()
     except Exception as exc:  # el cron reintenta mañana
-        logger.warning("Barridos de cobranza fallaron: %s", exc)
+        logger.warning("Barridos de cobranza fallaron: %s", exc, exc_info=True)
         return {"error": str(exc)}
 
 
@@ -59,7 +59,7 @@ def nightly() -> dict:
         with get_session() as _s:
             agent_settings.aplicar_overrides(_s)
     except Exception:
-        logger.warning("Overrides del agente ilegibles; el cron usa el .env")
+        logger.warning("Overrides del agente ilegibles; el cron usa el .env", exc_info=True)
 
     # La cobranza se barre SIEMPRE y antes que nada: es lo único del job que
     # mueve dinero, y no depende de que haya minería ni API key.
@@ -79,7 +79,7 @@ def nightly() -> dict:
     try:
         proposals = synonym_miner.mine_synonyms(texts)
     except Exception as exc:  # best-effort: el cron reintenta mañana
-        logger.warning("Minería nocturna falló: %s", exc)
+        logger.warning("Minería nocturna falló: %s", exc, exc_info=True)
         return {"propuestas": 0, "motivo": f"error: {exc}",
                 "cobranza": cobranza, "alertas": _evaluate_alerts_safe()}
 
@@ -140,9 +140,7 @@ def errores(resultado: dict, _ruta: str = "") -> list[str]:
     fallos = []
     for clave, valor in resultado.items():
         ruta = f"{_ruta}.{clave}" if _ruta else clave
-        if clave == "error":
-            fallos.append(_ruta or "job")
-        elif clave == _CONTADOR_DE_FALLOS and isinstance(valor, int) and valor > 0:
+        if clave == "error" or (clave == _CONTADOR_DE_FALLOS and isinstance(valor, int) and valor > 0):
             fallos.append(_ruta or "job")
         elif isinstance(valor, dict):
             fallos.extend(errores(valor, ruta))
@@ -157,7 +155,7 @@ def main() -> int:
     from app import nlu
 
     resultado = nightly()
-    print(resultado)
+    print(resultado)  # noqa: T201 — es la salida del CLI del cron
     # La minería pasó por la única ranura de Ollama con OTRO prompt: el embudo
     # ya pidió recalentar el prefijo del clasificador en un hilo demonio, y un
     # demonio muere con este proceso. Se espera aquí, que nadie tiene prisa a

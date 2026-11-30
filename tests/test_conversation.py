@@ -151,7 +151,7 @@ def test_ollama_se_consulta_una_sola_vez_por_peticion(session, monkeypatch):
     llamadas = []
     monkeypatch.setattr(
         conversation.nlu, "clasificar_codigos",
-        lambda cods: (llamadas.append(list(cods)), {c: "CURP" for c in cods})[1],
+        lambda cods: (llamadas.append(list(cods)), dict.fromkeys(cods, "CURP"))[1],
     )
 
     handle_incoming(session, PHONE, "acta de divorcio CUSE234543KPLRT02 COUE237643KPLRT02")

@@ -10,9 +10,10 @@ WhatsApp no tiene casillas de selección múltiple (sus listas nativas eligen UN
 la selección múltiple va por texto con números, la misma que ya se acepta en los menús.
 """
 
+from sqlmodel import select
+
 from app.conversation import handle_incoming
 from app.models import Conversation, Ticket
-from sqlmodel import select
 
 PHONE = "5215533330000"
 PEDIDO = "necesito acta de nacimiento y mi curp"

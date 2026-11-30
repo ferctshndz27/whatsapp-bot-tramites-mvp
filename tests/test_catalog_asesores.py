@@ -53,7 +53,7 @@ def _base(monkeypatch):
         ):
             s.add(User(username=nombre, password_hash=HASH, is_admin=admin, office_id=oficina))
         s.commit()
-    catalog.categories  # importa la semilla del catálogo
+    _ = catalog.categories  # importa la semilla del catálogo
     yield
 
 

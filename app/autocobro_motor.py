@@ -25,6 +25,7 @@ import logging
 from datetime import date, datetime, timedelta
 from uuid import uuid4
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
 from app import cobranza, horario, messaging, stripe_client, ventana
@@ -32,7 +33,15 @@ from app.config import settings
 from app.db import get_session
 from app.dinero import formato_monto
 from app.models import (
-    Client, Cobro, ConsentimientoCobro, Direction, IntentoCobro, Message, PaymentMethod, Plantilla, PlanCobro,
+    Client,
+    Cobro,
+    ConsentimientoCobro,
+    Direction,
+    IntentoCobro,
+    Message,
+    PaymentMethod,
+    PlanCobro,
+    Plantilla,
     utcnow,
 )
 
@@ -237,7 +246,7 @@ def generar(plan_id: int, hoy: date) -> str | None:
         s.add(plan)
         try:
             s.commit()
-        except Exception as exc:  # llave_generacion duplicada o candado vivo: otro proceso o un cobro manual
+        except SQLAlchemyError as exc:  # llave_generacion duplicada o candado vivo: otro proceso o un cobro manual
             s.rollback()
             logger.warning("Autocobro: no se generó el periodo %s del plan %s: %s", fecha, plan_id, exc)
             return None
@@ -478,7 +487,7 @@ def correr(ahora: datetime | None = None) -> dict:
 
 def main() -> int:
     r = correr()
-    print(r)
+    print(r)  # noqa: T201 — es la salida del CLI del cron
     return 1 if r["errores"] else 0
 
 

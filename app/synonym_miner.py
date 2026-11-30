@@ -12,16 +12,14 @@ lista los mensajes y permite agregar sinónimos a mano.
 
 import json
 import logging
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from fastapi import APIRouter, Form, Request
-from app.templating import templates
 from rapidfuzz import fuzz
 from sqlmodel import Session, select
 
 from app import nlu
 from app.audit import log_admin
-from app.auth import is_admin
 from app.catalog import catalog
 from app.codigos import enmascarar
 from app.config import settings
@@ -29,6 +27,7 @@ from app.conversation import NOT_RECOGNIZED_MARKER
 from app.db import get_session
 from app.models import CAPAS_EXTRA, Direction, Message, NluEvent, SynonymProposal, utcnow
 from app.system import _admin_or_redirect, _csv_response
+from app.templating import templates
 
 logger = logging.getLogger(__name__)
 
@@ -249,9 +248,8 @@ def _unmatched_events(session: Session, days: int) -> list[NluEvent]:
     """Eventos "no entendidos" vigentes de la ventana: respeta el soft delete
     de los grupos ignorados (habilitado=False). Fuente única de los grupos del
     panel y de lo que marca `ignore_cluster`."""
-    from datetime import timezone
 
-    cutoff = (utcnow() - timedelta(days=days)).astimezone(timezone.utc).replace(tzinfo=None)
+    cutoff = (utcnow() - timedelta(days=days)).astimezone(UTC).replace(tzinfo=None)
     # WHERE en SQL para no escanear la tabla completa (nluevent es append-only);
     # +1 día de margen y el corte fino por fecha lo hace el filtro de abajo.
     where_cutoff = utcnow() - timedelta(days=days + 1)
@@ -266,7 +264,7 @@ def _unmatched_events(session: Session, days: int) -> list[NluEvent]:
     for e in events:
         created_at = e.created_at
         if created_at.tzinfo is not None:
-            created_at = created_at.astimezone(timezone.utc).replace(tzinfo=None)
+            created_at = created_at.astimezone(UTC).replace(tzinfo=None)
         if created_at >= cutoff:
             vigentes.append(e)
     return vigentes
@@ -364,7 +362,7 @@ def nlu_metrics(days: int = METRICS_DAYS) -> dict:
     negocio). Reusa los builders SVG del panel de Actividad."""
     # ponytail: imports locales — reuso puntual de app.activity sin mover los
     # builders a un módulo aparte hasta que un tercer panel los necesite.
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from app.activity import BUSINESS_TZ, _as_naive_utc, build_donut, build_line_chart
     from app.models import NluEvent
@@ -391,7 +389,7 @@ def nlu_metrics(days: int = METRICS_DAYS) -> dict:
     for e in events:
         local_day = (
             _as_naive_utc(e.created_at)
-            .replace(tzinfo=timezone.utc)
+            .replace(tzinfo=UTC)
             .astimezone(BUSINESS_TZ)
             .date()
         )
@@ -495,7 +493,7 @@ def unmatched_mine(request: Request):
         texts = [m.body for m in unmatched_messages(session)]
     try:
         proposals = mine_synonyms(texts)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — Claude caído o sin llave: el admin ve el aviso y reintenta
         logger.warning("Minería de sinónimos falló: %s", exc)
         return _render(request, admin, error="No se pudo consultar a Claude. Intenta de nuevo.")
     with get_session() as session:
@@ -592,7 +590,7 @@ def unmatched_add_synonym(
 
 @router.get("/export/no-entendidos.csv")
 def export_unmatched(request: Request):
-    admin, redirect = _admin_or_redirect(request)
+    _admin, redirect = _admin_or_redirect(request)
     if redirect:
         return redirect
     with get_session() as session:

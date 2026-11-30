@@ -91,7 +91,7 @@ def test_consultar_folios_no_acepta_telefono_como_argumento():
 
 
 def test_herramienta_en_deny_ejecutada_es_error(session):
-    contenido, es_error = agent_tools._ejecutar(session, PHONE, "quiero cobrar", "cobrar", {})
+    _contenido, es_error = agent_tools._ejecutar(session, PHONE, "quiero cobrar", "cobrar", {})
     assert es_error
 
 

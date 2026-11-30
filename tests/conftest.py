@@ -6,6 +6,10 @@ from sqlmodel import Session, SQLModel, create_engine
 
 import app.db as db
 
+# Fixtures que comparten varios archivos y que no son de toda la suite: se piden por nombre, sin
+# importarlas de otro módulo de prueba (ver el docstring de cada plugin).
+pytest_plugins = ["tests.cobranza_comun"]
+
 # Volcado de solo lectura del catálogo de producción (docs/AUTOEVALUACION-V3.md §4).
 # Se refresca cuando el catálogo vivo cambie de forma relevante: archivo nuevo con su
 # fecha y esta constante apuntando a él.
@@ -46,9 +50,8 @@ def _nlu_sin_red(monkeypatch):
     del desarrollador trae ANTHROPIC_API_KEY u OLLAMA_URL reales, las capas
     LLM se activarían solas (lentas, no deterministas y con costo). Las
     pruebas que ejercitan esas capas las configuran explícitamente y ganan."""
-    from app.config import settings
-
     import app.nlu as nlu
+    from app.config import settings
 
     monkeypatch.setattr(settings, "anthropic_api_key", "")
     monkeypatch.setattr(settings, "ollama_url", "")

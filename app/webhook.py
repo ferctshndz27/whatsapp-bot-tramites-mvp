@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from sqlmodel import select
@@ -11,8 +11,8 @@ from app import adjuntos, conversation, messaging, twilio_client
 from app.conversation import handle_incoming
 from app.credenciales import credencial
 from app.db import get_session
-from app.ruteo import resolver_oficina_meta, resolver_oficina_twilio
 from app.models import OFICINA_TLAXCALA_ID, PROVIDER_META, PROVIDER_TWILIO, Client, Message
+from app.ruteo import resolver_oficina_meta, resolver_oficina_twilio
 from app.utils import mask_phone, normalize_phone
 
 logger = logging.getLogger(__name__)
@@ -263,9 +263,9 @@ def _process_status(status: dict) -> None:
 
     timestamp = status.get("timestamp")
     status_at = (
-        datetime.fromtimestamp(int(timestamp), tz=timezone.utc)
+        datetime.fromtimestamp(int(timestamp), tz=UTC)
         if timestamp
-        else datetime.now(timezone.utc)
+        else datetime.now(UTC)
     )
     # `pricing`: {billable, pricing_model, type, category}. Se copia entero y sin
     # interpretar — qué se cobra lo decide Meta, no este código.
@@ -340,7 +340,7 @@ async def receive_twilio_status(request: Request) -> Response:
     sid = form.get("MessageSid")
     estado = twilio_client.map_status(form.get("MessageStatus", ""))
     if sid and estado:
-        await run_in_threadpool(_apply_status, sid, estado, datetime.now(timezone.utc))
+        await run_in_threadpool(_apply_status, sid, estado, datetime.now(UTC))
     elif sid:
         # Estado que no está en la tabla: se registra en vez de inventarle un
         # significado. La bandeja prefiere no mostrar nada a mostrar algo falso.

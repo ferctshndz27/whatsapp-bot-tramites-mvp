@@ -18,9 +18,9 @@ import json
 import logging
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
@@ -528,7 +528,7 @@ class Catalog:
             existing = json.loads(svc.synonyms_json or "[]")
             if cleaned.lower() in (s.lower() for s in existing):
                 return "Ese sinónimo ya existe."
-            new_list = existing + [cleaned]
+            new_list = [*existing, cleaned]
             self._audit(
                 session, "servicio", service_id, "synonyms",
                 ", ".join(existing), ", ".join(new_list), admin,

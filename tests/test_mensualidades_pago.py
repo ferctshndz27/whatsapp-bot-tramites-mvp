@@ -5,7 +5,7 @@ Datos sintéticos: nada real. Los CURP/NSS/RFC de aquí son inventados.
 
 import io
 import zipfile
-from datetime import date, datetime
+from datetime import date
 
 import bcrypt
 import pytest
@@ -14,17 +14,16 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
 import app.db as db
-from app import mensualidades as dom
-from app import mensualidades_export as exp
+from app import mensualidades as dom, mensualidades_export as exp
 from app.config import settings
 from app.main import app
 from app.models import (
+    OFICINA_TLAXCALA_ID,
     AdminAudit,
     ClienteMensualidad,
     CuentaCobranza,
     Mensualidad,
     MensualidadAsesor,
-    OFICINA_TLAXCALA_ID,
     User,
 )
 

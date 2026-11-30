@@ -208,9 +208,8 @@ def _docs(office_id: int = OFICINA_TLAXCALA_ID) -> list[str]:
     fuente exige la misma pregunta: ¿puede saberlo cualquier cliente?"""
     docs = []
     for c in catalog.categories:
-        for s in c.services:
-            # SIN price_info a propósito: cotizar es del flujo determinista.
-            docs.append(f"«{s.name}» ({c.name}). Requisitos: {requisitos_texto(s)}.")
+        # SIN price_info a propósito: cotizar es del flujo determinista.
+        docs.extend(f"«{s.name}» ({c.name}). Requisitos: {requisitos_texto(s)}." for s in c.services)
     # Párrafos curados por el admin en /agente (tabla infodoc). Cumplen la
     # pregunta de la frontera: los escribe el admin BAJO la misma regla que el
     # archivo (solo información pública) y el router los valida al guardar
@@ -230,7 +229,7 @@ def _docs(office_id: int = OFICINA_TLAXCALA_ID) -> list[str]:
                 .order_by(InfoDoc.position, InfoDoc.id)
             ).all()
         docs.extend(f.texto.strip() for f in filas if f.texto.strip())
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — sin los párrafos de la base el corpus sigue con el catálogo
         logger.warning("Corpus en base ilegible, sigue el resto: %s", exc)
     if settings.info_docs_path:
         try:
@@ -336,8 +335,9 @@ class TopKVectorial:
         faltantes = [d for d in docs if d not in self._cache]
         if faltantes:
             vectores = _embed([_PREFIJO_DOC + d for d in faltantes])
-            for doc, vec in zip(faltantes, vectores):
-                self._cache[doc] = vec
+            # dict() antes de tocar el caché: si el servidor devuelve otro número de vectores, strict=True
+            # corta aquí y ningún documento se queda con el vector de su vecino mientras viva el proceso.
+            self._cache.update(dict(zip(faltantes, vectores, strict=True)))
         [vec_pregunta] = _embed([_PREFIJO_PREGUNTA + pregunta])
         return sorted(
             ((_coseno(vec_pregunta, self._cache[d]), d) for d in docs),
@@ -376,7 +376,7 @@ def _embed(texts: list[str]) -> list[list[float]]:
 
 def _coseno(a: list[float], b: list[float]) -> float:
     # Puro Python a propósito: con decenas de documentos no amerita numpy.
-    punto = sum(x * y for x, y in zip(a, b))
+    punto = sum(x * y for x, y in zip(a, b, strict=True))
     norma = (sum(x * x for x in a) ** 0.5) * (sum(y * y for y in b) ** 0.5)
     return punto / norma if norma else 0.0
 
@@ -404,7 +404,7 @@ class Hibrido:
     def fusion(self, pregunta: str, office_id: int = OFICINA_TLAXCALA_ID) -> list[str]:
         try:
             vectoriales = self._vectorial.relevantes(pregunta, office_id)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — sin embeddings el turno recupera solo por léxico
             logger.warning(
                 "Embeddings fallaron; este turno recupera solo el léxico: %s", exc
             )
@@ -452,7 +452,7 @@ def explicar_retrieval(text: str, office_id: int = OFICINA_TLAXCALA_ID) -> dict:
             en_lexico = r._lexico.candidatos(pregunta, office_id)
             try:
                 cosenos = {d: c for c, d in r._vectorial.puntuados(pregunta, office_id)}
-            except Exception as exc:  # labs caído: se explica el modo degradado
+            except Exception as exc:  # noqa: BLE001 — labs caído: se explica el modo degradado
                 info["error"] = f"embeddings: {exc}"
                 info["docs"] = [
                     {"texto": d[:90], "vias": ["léxico"], "coseno": None}
@@ -484,7 +484,7 @@ def explicar_retrieval(text: str, office_id: int = OFICINA_TLAXCALA_ID) -> dict:
                 {"texto": "(corpus completo: viajan todos los documentos)",
                  "vias": ["completo"], "coseno": None}
             ]
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — el lienzo de /agente muestra el error en vez de caerse
         info["error"] = str(exc)
     return info
 
@@ -599,7 +599,7 @@ def answer_explained(text: str,
             else:
                 logger.info("Guardrail %s descartó: %r", motivo, enmascarar(respuesta[:300]))
         return segura, motivo if motivo in GUARDRAIL_MOTIVOS else None
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — la capa informativa es opcional: si falla, contesta el flujo determinista
         logger.warning("Capa informativa falló, sigue el flujo normal: %s", exc)
         return None, None
 

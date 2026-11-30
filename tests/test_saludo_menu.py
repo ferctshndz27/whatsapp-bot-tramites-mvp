@@ -12,7 +12,6 @@ from sqlmodel import select
 
 from app.conversation import (
     ESCALATION_KEYWORDS,
-    GREETING_PHRASES,
     handle_incoming,
 )
 from app.models import Conversation, Ticket

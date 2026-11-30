@@ -132,7 +132,7 @@ def test_el_mismo_nombre_no_deja_fila_de_cambio_de_nombre():
 )
 def test_la_etiqueta_del_alias_sale_en_las_vistas_de_trabajo(usuario, ruta):
     html = _sesion(usuario).get(ruta).text
-    assert f'<span class="alias-tag">' in html
+    assert '<span class="alias-tag">' in html
     assert ALIAS in html
 
 

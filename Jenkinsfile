@@ -1,9 +1,9 @@
 // CI local del bot de trámites en el Jenkins del equipo (job «tramites», http://127.0.0.1:8091).
 //
-// Complementa a GitHub Actions, no lo sustituye: Actions sigue corriendo test + build y es el único que
-// promueve `production`; el VPS sigue jalando solo (deploy/pull-deploy.sh). Aquí corre, en cada commit
-// local y antes de cualquier push, lo que Actions no corre —el juez de navegador del CRM y shellcheck—
-// además de pytest y la imagen de producción. Sin credenciales: no publica ni despliega nada.
+// Complementa a GitHub Actions, no lo sustituye: Actions sigue corriendo test + lint + build y es el
+// único que promueve `production`; el VPS sigue jalando solo (deploy/pull-deploy.sh). Aquí corre, en cada
+// commit local y antes de cualquier push, lo que Actions no corre —el juez de navegador del CRM y
+// shellcheck— además de ruff, pytest y la imagen de producción. Sin credenciales: no publica ni despliega nada.
 //
 // Disparo: el hook post-commit (ci/instalar-hook.sh) avisa a Jenkins; si no, el escaneo de cada 2 min.
 // Resultado: jenkinsctl result tramites <rama>   (jenkinsctl vive en 01-TOOLS/jenkins del harness).
@@ -35,6 +35,20 @@ pipeline {
       }
       steps {
         sh 'ci/shellcheck.sh'
+      }
+    }
+
+    // Antes que pytest: tarda segundos y usa la misma imagen, que pytest encuentra ya construida.
+    stage('ruff') {
+      agent {
+        dockerfile {
+          filename 'ci/Dockerfile'
+          additionalBuildArgs '--target pytest'
+          args '--cpus=4 -m 4g'
+        }
+      }
+      steps {
+        sh 'ci/ruff.sh'
       }
     }
 

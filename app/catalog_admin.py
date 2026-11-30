@@ -27,12 +27,12 @@ from fastapi.responses import RedirectResponse
 from sqlmodel import select
 
 from app import nlu
-from app.templating import templates
 from app.audit import log_admin
 from app.auth import alcance
 from app.catalog import catalog
 from app.db import get_session
 from app.models import User
+from app.templating import templates
 
 logger = logging.getLogger(__name__)
 

@@ -20,7 +20,6 @@ que el arnés SABE ver un rollback, el escenario roto no prueba nada.
 """
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -95,7 +94,7 @@ def _correr(banco, *, logs_exit: int) -> str:
 
     subprocess.run(
         ["bash", str(guion)],
-        cwd=banco["repo"], capture_output=True, text=True, timeout=120,
+        cwd=banco["repo"], check=False, capture_output=True, text=True, timeout=120,
         env={**os.environ, "PATH": f'{banco["bin"]}:{os.environ["PATH"]}'},
     )
     return _git(banco["repo"], "rev-parse", "HEAD").stdout.strip()
@@ -156,7 +155,7 @@ def _correr_candado(banco, remote: str) -> tuple[int, bool, str]:
         fuente[ini:fin],
         "touch _llego_a_deploy",
     ]))
-    r = subprocess.run(["bash", str(guion)], cwd=banco["repo"], capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["bash", str(guion)], cwd=banco["repo"], check=False, capture_output=True, text=True, timeout=60)
     return r.returncode, (banco["repo"] / "_llego_a_deploy").exists(), r.stderr
 
 

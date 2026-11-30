@@ -105,7 +105,7 @@ PREGUNTAS = {
 def test_cada_pregunta_con_botones_sale_numerada_en_twilio(s, nombre):
     """Lo que el cliente de Twilio lee: «1) …», «2) …», no el id interno. Si se pone roja, vuelve a
     verse «revision) 🔎 Revisión»."""
-    llegar, estado, botones = PREGUNTAS[nombre]
+    llegar, _estado, botones = PREGUNTAS[nombre]
     salida = llegar(s, A)[-1]
 
     assert isinstance(salida, dict) and salida["buttons"] == list(botones), salida

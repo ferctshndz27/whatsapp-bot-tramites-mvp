@@ -397,7 +397,7 @@ def test_ollama_failure_lets_claude_rescue(monkeypatch):
     )
     monkeypatch.setattr(nlu, "_client", fake)
 
-    service, category, capa, _ = nlu.deduce_explained("quiero ese trámite que me dijeron")
+    service, _category, capa, _ = nlu.deduce_explained("quiero ese trámite que me dijeron")
 
     assert service is not None and service.id == svc.id
     assert capa == "llm"
@@ -587,7 +587,7 @@ def test_en_texto_concreto_el_servicio_del_llm_se_respeta(monkeypatch, tmp_path)
     servicio = catalogo.categories[0].services[0]
     monkeypatch.setattr(nlu, "_deduce_ollama", lambda text: (servicio, None))
 
-    service, category, capa, _ = nlu.deduce_explained("necesito tramitar eso urgente")
+    service, category, _capa, _ = nlu.deduce_explained("necesito tramitar eso urgente")
 
     assert service is servicio and category is None
 

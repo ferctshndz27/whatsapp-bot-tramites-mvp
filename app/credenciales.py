@@ -93,7 +93,7 @@ class CredencialIlegible(RuntimeError):
         )
 
 
-def credencial(clave: str, *, office_id: int, session: "Session | None" = None) -> str:
+def credencial(clave: str, *, office_id: int, session: Session | None = None) -> str:
     """Valor efectivo de `clave` para `office_id`; hereda del .env si no hay fila.
 
     Devuelve SIEMPRE str ("" si no está configurada), nunca None:

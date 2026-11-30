@@ -274,13 +274,13 @@ def test_ninguna_asignacion_va_a_quien_no_atiende_el_servicio(base):
                     for fila in base.exec(select(modelo)).all():
                         base.delete(fila)
                 base.commit()
-                for u, servicios in zip(usuarios, inscripciones):
+                for u, servicios in zip(usuarios, inscripciones, strict=True):
                     _atiende(base, u, *servicios)
                 _cartera(base, *titulares)
                 for u, sid in historial:
                     _folio(base, sid, u)
                 atienden = {
-                    sid: {u for u, servicios in zip(usuarios, inscripciones) if sid in servicios}
+                    sid: {u for u, servicios in zip(usuarios, inscripciones, strict=True) if sid in servicios}
                     for sid in ("s1", "s2")
                 }
                 for sid, (asesor, motivo) in _decide(base, "s1", "s2").items():

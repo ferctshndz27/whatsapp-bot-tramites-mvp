@@ -20,25 +20,19 @@ import pytest
 from sqlmodel import select
 
 import app.db as db
-from app import alta_manual_barrido as barrido
-from app import alta_manual_dialogo as dialogo
-from app import conversation
-from app import invitacion
-from app import messaging
-from app import twilio_client, whatsapp_client
+from app import alta_manual_barrido as barrido, conversation, invitacion, messaging, twilio_client, whatsapp_client
 from app.catalog import catalog
 from app.config import settings
 from app.models import (
+    PROVIDER_META,
+    PROVIDER_TWILIO,
     Client,
     Conversation,
     Direction,
     Message,
     Plantilla,
-    PROVIDER_META,
-    PROVIDER_TWILIO,
     Ticket,
     TicketActivity,
-    TicketStatus,
     User,
     utcnow,
 )
@@ -171,7 +165,7 @@ def test_sin_optin_no_sale_nada(s, monkeypatch):
     enviados = []
     monkeypatch.setattr(invitacion.messaging, "send_text", lambda *a, **k: enviados.append(a) or "w1")
     monkeypatch.setattr(invitacion.messaging, "send_template", lambda *a, **k: enviados.append(a) or "w1")
-    estado, cuerpo, plantilla, variables = invitacion.preparar(s, t, CREADOR)
+    estado, cuerpo, plantilla, _variables = invitacion.preparar(s, t, CREADOR)
     assert estado == "sin-consentir"
     wamid = invitacion.enviar(t, estado, cuerpo, plantilla, [])
     assert enviados == [] and wamid is None
@@ -210,7 +204,7 @@ def test_con_ventura_abierta_sale_texto_plano_sin_plantilla(s, monkeypatch):
     monkeypatch.setattr(invitacion.messaging, "send_text", lambda p, b, provider=None: enviados.append((p, b)) or "wa.texto.1")
     tpl = []
     monkeypatch.setattr(invitacion.messaging, "send_template", lambda *a, **k: tpl.append(a) or "x")
-    estado, cuerpo, plantilla, variables = invitacion.preparar(s, t, CREADOR)
+    estado, cuerpo, plantilla, _variables = invitacion.preparar(s, t, CREADOR)
     assert estado == "texto" and plantilla is None
     wamid = invitacion.enviar(t, estado, cuerpo, plantilla, [])
     assert wamid == "wa.texto.1" and tpl == []

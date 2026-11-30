@@ -1,26 +1,22 @@
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
-from app.templating import templates
 from sqlalchemy import update
 from sqlmodel import select
 
-from app import adjuntos, messaging, ventana
+from app import adjuntos, asignacion, messaging, ventana
 from app.audit import log_admin
+from app.auth import alcance, is_admin
 from app.clients import conversacion_escribible, folio_de, folios_escribibles
-from app.auth import is_admin, alcance
 from app.config import settings
-from app import asignacion
 from app.conversation import _folios_abiertos
 from app.db import get_session
 from app.media_store import MEDIA_NAME_RE, tomar_efimero, validar_bytes, verify_media_token
-from app.team_chat import archivo_de_chat_visible
-from app.utils import mask_phone
 from app.models import (
     PROVIDER_META,
     Client,
@@ -32,6 +28,9 @@ from app.models import (
     TicketStatus,
     utcnow,
 )
+from app.team_chat import archivo_de_chat_visible
+from app.templating import templates
+from app.utils import mask_phone
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +58,7 @@ def _puede_escribir(session, phone: str, user: str) -> bool:
 
 
 def _time_ago(dt: datetime) -> str:
-    seconds = (datetime.now(timezone.utc) - ventana.as_utc(dt)).total_seconds()
+    seconds = (datetime.now(UTC) - ventana.as_utc(dt)).total_seconds()
     if seconds < 60:
         return "ahora"
     if seconds < 3600:
@@ -100,13 +99,13 @@ def build_conversation_items(session, vista) -> list[dict]:
     # consulta que solo entiende quien la escribió. Cuando toque, el primer paso
     # NO es la función de ventana sino dejar de hidratar entidades ORM: aquí se
     # usan cuatro columnas de Message y se traen todas.
-    
+
     # Acotamos primero los teléfonos que puede ver esta oficina
     query_conv = select(Conversation)
     if not vista.ve_todas:
         query_conv = query_conv.where(Conversation.office_id == vista.office_id)
     convs = {c.phone: c for c in session.exec(query_conv).all()}
-    
+
     if not vista.ve_todas and not convs:
         return []
 
@@ -158,7 +157,7 @@ def build_conversation_items(session, vista) -> list[dict]:
 # Se comenta solo el decorador — la función queda para poder revivir la vista
 # con una línea si hiciera falta; /inbox responde 404 mientras tanto.
 # @router.get("/inbox")
-def inbox_list(request: Request, filter: str | None = None):
+def inbox_list(request: Request, filter: str | None = None):  # noqa: A002 — es el ?filter= de la URL
     user = _current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
@@ -432,7 +431,7 @@ def inbox_delete_message(request: Request, phone: str, message_id: int):
     with get_session() as session:
         if not _puede_escribir(session, phone, user):
             return RedirectResponse("/", status_code=303)
-            
+
         message = session.get(Message, message_id)
         # Solo se puede ocultar un mensaje que el propio asesor envió desde el
         # panel — nunca las palabras del cliente, que son evidencia de la
@@ -461,7 +460,7 @@ def inbox_toggle_block(request: Request, phone: str):
     with get_session() as session:
         if not _puede_escribir(session, phone, user):
             return RedirectResponse("/", status_code=303)
-            
+
         client = session.get(Client, phone)
         if client is not None:
             client.habilitado = not client.habilitado
@@ -482,7 +481,7 @@ def inbox_bot_on(request: Request, phone: str):
     with get_session() as session:
         if not _puede_escribir(session, phone, user):
             return RedirectResponse("/", status_code=303)
-            
+
         # Antes de escribir nada: is_admin abre su propia sesión (ver clients.folio_de).
         admin = is_admin(user)
         conv = session.get(Conversation, phone)
@@ -555,11 +554,11 @@ def media_file(request: Request, name: str):
     if not user:
         return RedirectResponse("/login", status_code=303)
     if not MEDIA_NAME_RE.match(name):
-        # return RedirectResponse("/inbox", status_code=303)  # Bandeja apagada
+        # Bandeja apagada: se vuelve al inicio (encendida, esto iba a /inbox).
         return RedirectResponse("/", status_code=303)
     path = Path(settings.media_dir) / name
     if not path.is_file():
-        # return RedirectResponse("/inbox", status_code=303)  # Bandeja apagada
+        # Bandeja apagada: se vuelve al inicio (encendida, esto iba a /inbox).
         return RedirectResponse("/", status_code=303)
     # Adjunto del chat de equipo: solo lo abre quien ve el mensaje que lo trae.
     # Misma respuesta que «no existe», para no confirmarle a nadie qué hay.

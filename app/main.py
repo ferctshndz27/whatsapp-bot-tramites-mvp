@@ -7,12 +7,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from sqlmodel import Session
-
 import app.db as db
-from app.utils import es_embebido
 from app import (
     activity,
     agent_settings,
@@ -47,6 +45,7 @@ from app import (
 from app.config import settings
 from app.db import init_db
 from app.guardas_http import cookie_en_marco, guardas_http
+from app.utils import es_embebido
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -235,7 +234,7 @@ async def _nav_context(request, call_next):
                     .select_from(SynonymProposal)
                     .where(SynonymProposal.status == "pendiente")
                 ).one()
-    except Exception:  # noqa: BLE001 — el badge nunca debe tumbar una página
+    except Exception:  # noqa: BLE001, S110 — el badge nunca debe tumbar una página
         pass
     return await call_next(request)
 

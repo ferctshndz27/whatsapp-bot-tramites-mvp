@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from sqlmodel import select
@@ -13,7 +13,7 @@ from app.activity import (
     dispatch_counts,
 )
 from app.dashboard import claim_ticket, update_ticket_status
-from app.models import Ticket, TicketActivity, TicketStatus, User, utcnow
+from app.models import Ticket, TicketActivity, TicketStatus, User
 
 
 def _request(user: str) -> SimpleNamespace:
@@ -40,7 +40,7 @@ def _closure(username: str, hours_ago: float) -> TicketActivity:
         ticket_id=1,
         username=username,
         action="cerrado",
-        created_at=datetime.now(timezone.utc) - timedelta(hours=hours_ago),
+        created_at=datetime.now(UTC) - timedelta(hours=hours_ago),
     )
 
 

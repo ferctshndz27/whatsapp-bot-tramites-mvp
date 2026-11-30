@@ -188,7 +188,9 @@ def test_un_colaborador_recibe_lo_mismo_de_solicitudes_con_o_sin_la_senal_de_mar
     import re
 
     _solicitud(assigned_to="otra-persona")
-    ids = lambda h: sorted(re.findall(r"/tickets/(\d+)\?volver", h))
+    def ids(html: str) -> list[str]:
+        return sorted(re.findall(r"/tickets/(\d+)\?volver", html))
+
     assert ids(http.get("/").text) == ids(http.get("/", headers=MARCO).text)
 
 

@@ -1177,6 +1177,8 @@ async def crm_eventos(request: Request):
                 # y si ya no está vigente se cierra el stream; el EventSource del navegador
                 # reintenta solo y ese GET nuevo ya rebota en el guardia. Si la base no
                 # contesta, también se cierra: falla cerrado, igual que el guardia.
+                # ponytail: corre en el event loop, como el guardia de authlog y por su misma
+                # medición (el salto a threadpool cuesta más que el SELECT); se reabre con aquel.
                 try:
                     vigente = sesion_vigente(user, sid)
                 except Exception:  # noqa: BLE001 — cerrar el stream ES el manejo
@@ -1465,8 +1467,8 @@ def crm_panel(request: Request, phone: str):
         cobro: dict | None = None
         if ticket is not None:
             etiquetas = [
-                {"id": l.id, "nombre": l.nombre, "color": l.color}
-                for l in session.exec(
+                {"id": etiqueta.id, "nombre": etiqueta.nombre, "color": etiqueta.color}
+                for etiqueta in session.exec(
                     select(Label)
                     .join(TicketLabel, TicketLabel.label_id == Label.id)
                     .where(TicketLabel.ticket_id == ticket.id)
@@ -1477,8 +1479,8 @@ def crm_panel(request: Request, phone: str):
             ]
             # Para el datalist de «+ etiqueta», como en ticket_detail.
             catalogo = [
-                l.nombre
-                for l in session.exec(
+                etiqueta.nombre
+                for etiqueta in session.exec(
                     select(Label)
                     .where(Label.habilitado == True)  # noqa: E712
                     .order_by(Label.nombre)
@@ -1535,7 +1537,7 @@ def crm_panel(request: Request, phone: str):
             ticket, user, companeros, bool(cobro and cobro["stripe_configurado"])
         )
         notas_folio = len(
-            [l for l in ((ticket.notes if ticket else "") or "").splitlines() if l.strip()]
+            [linea for linea in ((ticket.notes if ticket else "") or "").splitlines() if linea.strip()]
         )
         return JSONResponse({
             "phone": cliente.phone,

@@ -7,31 +7,28 @@ import time
 import bcrypt
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy.exc import IntegrityError
-from app.templating import templates
 from sqlalchemy import or_, update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
-from app import adjuntos, archive, authlog, codigos, messaging, ventana
-from app.utils import mask_phone, ruta_interna
+from app import adjuntos, archive, asignacion, authlog, codigos, messaging, ventana
 from app.audit import log_admin
 from app.auth import alcance, is_admin, is_admin_global
+from app.clients import alias_por_telefono, folio_de
 from app.config import settings
 from app.credenciales import credencial
-from app import asignacion
-from app.clients import alias_por_telefono, folio_de
 from app.crm import puede_ver_conversacion
 from app.db import get_session
 from app.dinero import formato_monto, parse_monto
 from app.models import (
+    OFICINA_TLAXCALA_ID,
+    SERVICIOS_SIN_CATALOGO,
     Conversation,
     Direction,
     Invitation,
     Label,
     Message,
-    OFICINA_TLAXCALA_ID,
     Office,
-    SERVICIOS_SIN_CATALOGO,
     Ticket,
     TicketActivity,
     TicketLabel,
@@ -39,6 +36,8 @@ from app.models import (
     User,
     utcnow,
 )
+from app.templating import templates
+from app.utils import mask_phone, ruta_interna
 
 logger = logging.getLogger(__name__)
 
@@ -810,8 +809,8 @@ def ticket_detail(
         puede_abrir_archivos = bool(archivos) and puede_ver_conversacion(session, ticket.phone, user)
         # Para el datalist del formulario «+ etiqueta».
         todas_las_etiquetas = [
-            l.nombre
-            for l in session.exec(
+            etiqueta.nombre
+            for etiqueta in session.exec(
                 select(Label).where(Label.habilitado == True).order_by(Label.nombre)  # noqa: E712
             ).all()
         ]

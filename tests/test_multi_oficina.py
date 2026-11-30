@@ -168,7 +168,7 @@ def test_una_sola_llave_viva_por_oficina_proveedor_y_clave(bd_inicializada):
             s.commit()
         s.rollback()
         # Dar de baja es apagar: la re-alta no choca con la fila apagada.
-        s.exec(text("UPDATE officecredential SET habilitado = 0"))  # noqa: sqlmodel exec de text
+        s.exec(text("UPDATE officecredential SET habilitado = 0"))  # SQL crudo a propósito: sin el modelo
         s.commit()
         s.add(llave())
         s.commit()

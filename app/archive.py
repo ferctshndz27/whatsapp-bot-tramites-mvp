@@ -27,16 +27,15 @@ Se activa definiendo MSSQL_HOST y MSSQL_SA_PASSWORD (ver .env).
 # lectura; y entonces el candado se reescribe ANTES de mover una sola función.
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-from sqlalchemy import create_engine, event, text
-from sqlalchemy import inspect as sa_inspect
-from sqlalchemy.orm import Session as SASession
-from sqlalchemy.orm import object_session
+from sqlalchemy import create_engine, event, inspect as sa_inspect, text
+from sqlalchemy.orm import Session as SASession, object_session
 
 from app.config import settings
 from app.db import OPCIONES_ENGINE
+
 # Solo la constante: app.models no importa nada de app.*, así que no hay ciclo.
 # El resto de los modelos se importa dentro de las funciones (ver backfill).
 from app.models import OFICINA_TLAXCALA_ID
@@ -981,7 +980,7 @@ def init() -> None:
 
 def _naive_utc(dt: datetime) -> datetime:
     if dt.tzinfo:
-        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt.astimezone(UTC).replace(tzinfo=None)
     return dt
 
 
@@ -998,7 +997,7 @@ def _upsert_client(
                 " VALUES (:p, :n, :hab, :c)"
             ),
             {"p": phone, "n": name, "hab": habilitado if habilitado is not None else True,
-             "c": datetime.now(timezone.utc).replace(tzinfo=None)},
+             "c": datetime.now(UTC).replace(tzinfo=None)},
         )
         return
     updates = {}
@@ -1405,16 +1404,16 @@ def archive_ticket(t) -> None:
     )
 
 
-def archive_label(l) -> None:
+def archive_label(etiqueta) -> None:
     _upsert(
-        "labels", "source_id", l.id,
+        "labels", "source_id", etiqueta.id,
         {
-            "nombre": l.nombre,
-            "color": l.color,
-            "descripcion": l.descripcion,
-            "habilitado": l.habilitado,
-            "created_at": _naive_utc(l.created_at),
-            "office_id": l.office_id,
+            "nombre": etiqueta.nombre,
+            "color": etiqueta.color,
+            "descripcion": etiqueta.descripcion,
+            "habilitado": etiqueta.habilitado,
+            "created_at": _naive_utc(etiqueta.created_at),
+            "office_id": etiqueta.office_id,
         },
     )
 
@@ -2024,11 +2023,11 @@ _PROXIMO_INIT: datetime | None = None
 def _safe(fn, target) -> None:
     if not enabled():
         return
-    global _ready, _PROXIMO_INIT
+    global _PROXIMO_INIT
     try:
         if not _ready:
             # Naive a propósito: _PROXIMO_INIT se compara con esta misma hora.
-            ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+            ahora = datetime.now(UTC).replace(tzinfo=None)
             if _PROXIMO_INIT and ahora < _PROXIMO_INIT:
                 return  # MSSQL caído hace <60 s: se salta el espejo, backfill repara
             init()
@@ -2037,7 +2036,7 @@ def _safe(fn, target) -> None:
                 return
             _PROXIMO_INIT = None
         fn(target)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — un MSSQL caído nunca tumba la escritura de SQLite
         logger.warning("No se pudo archivar en MSSQL (%s): %s", fn.__name__, exc)
 
 
@@ -2197,55 +2196,56 @@ def backfill() -> None:
     # (db._normalize_phones corre sin listeners y MSSQL nunca se enteró).
     # _safe(fn, target) es la firma de los listeners; aquí no hay target.
     _safe(lambda _: _normalize_phones_espejo(), None)
+    from sqlmodel import select
+
     from app.db import get_session
     from app.models import (
         AdminAudit,
+        AgentConfig,
         Alert,
         CatalogAsesor,
         CatalogAudit,
         CatalogCategory,
         CatalogService,
+        ChatMember,
+        ChatRoom,
         Client,
-        ClientNote,
         ClienteAsesor,
         ClienteMensualidad,
-        CuentaCobranza,
-        Mensualidad,
-        MensualidadAsesor,
+        ClientNote,
         Cobro,
+        ConsentimientoCobro,
         Conversation,
+        CrmColumna,
+        CrmEtapa,
+        CrmUbicacion,
+        CuentaCobranza,
         EventoPasarela,
         Feedback,
         FollowUp,
+        InfoDoc,
         IntentoCobro,
         Invitation,
+        Label,
         LoginEvent,
+        Mensualidad,
+        MensualidadAsesor,
         Message,
-        TeamMessage,
-        ChatRoom,
-        ChatMember,
         MessageReaction,
         MessageReminder,
-        AgentConfig,
-        InfoDoc,
         NluEvent,
         PaymentMethod,
         PlanCobro,
-        ConsentimientoCobro,
         Plantilla,
         SavedReply,
         SynonymProposal,
+        TeamMessage,
         Ticket,
         TicketActivity,
-        User,
-        Label,
         TicketLabel,
-        CrmEtapa,
-        CrmColumna,
-        CrmUbicacion,
+        User,
         WebSession,
     )
-    from sqlmodel import select
 
     # Los mensajes (WhatsApp y chat de equipo) se reparan con sus sync_*, que
     # son upserts por source_id (UPDATE y, si no hay fila, INSERT): reprocesar
@@ -2368,7 +2368,7 @@ def backfill() -> None:
         # La etapa es la mitad del mensaje: sin ella, "incompleto" obliga a
         # comparar los conteos de /system tabla por tabla para adivinar dónde
         # se cortó.
-        logger.warning("Backfill de MSSQL incompleto en la etapa '%s': %s", etapa, exc)
+        logger.warning("Backfill de MSSQL incompleto en la etapa '%s': %s", etapa, exc, exc_info=True)
 
 
 def _register_listeners() -> None:
@@ -2377,48 +2377,48 @@ def _register_listeners() -> None:
     # mensajes por minuto.
     from app.models import (
         AdminAudit,
+        AgentConfig,
         Alert,
         CatalogAsesor,
         CatalogAudit,
         CatalogCategory,
         CatalogService,
+        ChatMember,
+        ChatRoom,
         Client,
-        ClientNote,
         ClienteAsesor,
         ClienteMensualidad,
-        CuentaCobranza,
-        Mensualidad,
-        MensualidadAsesor,
+        ClientNote,
         Cobro,
+        ConsentimientoCobro,
         Conversation,
+        CrmColumna,
+        CrmEtapa,
+        CrmUbicacion,
+        CuentaCobranza,
         EventoPasarela,
-        FollowUp,
         Feedback,
+        FollowUp,
+        InfoDoc,
         IntentoCobro,
         Invitation,
+        Label,
         LoginEvent,
+        Mensualidad,
+        MensualidadAsesor,
         Message,
-        AgentConfig,
-        InfoDoc,
+        MessageReaction,
+        MessageReminder,
         NluEvent,
         PaymentMethod,
         PlanCobro,
-        ConsentimientoCobro,
         Plantilla,
         SavedReply,
         SynonymProposal,
         TeamMessage,
-        ChatRoom,
-        ChatMember,
-        MessageReaction,
-        MessageReminder,
         Ticket,
         TicketActivity,
-        Label,
         TicketLabel,
-        CrmEtapa,
-        CrmColumna,
-        CrmUbicacion,
         User,
         WebSession,
     )

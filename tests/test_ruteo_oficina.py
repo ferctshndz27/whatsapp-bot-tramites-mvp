@@ -121,7 +121,6 @@ def test_una_fila_ilegible_no_tumba_a_las_demas_oficinas(bd, monkeypatch):
     # Solo la fila de la 1 se vuelve ilegible: se re-cifra la de la 2 con la
     # llave nueva para que siga siendo legible.
     llave_nueva = Fernet.generate_key().decode()
-    valor_2, _ = None, None
     monkeypatch.setattr(settings, "credentials_key", llave_nueva)
     with Session(bd) as s:
         fila_2 = s.exec(select(OfficeCredential).where(
@@ -225,9 +224,13 @@ def test_nadie_le_pasa_office_id_a_un_modelo_que_no_lo_tiene():
             nombre = getattr(nodo.func, "id", getattr(nodo.func, "attr", ""))
             if nombre in SQLModel.__subclasses__.__self__.__dict__:  # pragma: no cover
                 continue
-            if any(k.arg == "office_id" for k in nodo.keywords) and nombre and nombre[0].isupper():
-                if nombre not in con_columna:
-                    errores.append(f"{ruta.name}:{nodo.lineno} {nombre}(office_id=…)")
+            if (
+                any(k.arg == "office_id" for k in nodo.keywords)
+                and nombre
+                and nombre[0].isupper()
+                and nombre not in con_columna
+            ):
+                errores.append(f"{ruta.name}:{nodo.lineno} {nombre}(office_id=…)")
     assert errores == [], (
         f"office_id a un modelo que no tiene la columna — se descarta en silencio: {errores}"
     )
