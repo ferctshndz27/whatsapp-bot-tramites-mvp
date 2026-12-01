@@ -1,0 +1,9 @@
+# Agente de la etapa «Despliegue al VPS» (ci/Jenkinsfile.despliegue): solo el cliente ssh y git, para
+# saber qué commit se construyó. No lleva Docker, ni credenciales, ni el código del bot. La llave y la
+# huella del VPS llegan en el build, desde las credenciales de Jenkins, y se borran al terminar.
+FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssh-client git ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+# Jenkins arranca el contenedor con el uid del equipo (1000), y ssh exige que ese uid exista en /etc/passwd.
+RUN useradd -m -u 1000 despliegue

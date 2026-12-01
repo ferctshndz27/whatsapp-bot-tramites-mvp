@@ -1,11 +1,14 @@
 #!/bin/bash
-# Deploy pull-based: corre en el VPS vía cron cada 2 minutos (con flock).
-# Si la rama production avanzó, actualiza el código y reconstruye el contenedor.
+# Deploy pull-based: corre en el VPS. Si la rama production avanzó, actualiza el código y reconstruye el
+# contenedor. Quién lo dispara: deploy/entrada-jenkins.sh cuando Jenkins lo pide (job tramites-despliegue),
+# o un cron cada 2 minutos con flock, como en el VPS de antes. Ver el candado en entrada-jenkins.sh.
 # GitHub nunca tiene credenciales del VPS; este script solo necesita la
 # deploy key de LECTURA que vive en ~/.ssh/tramites_deploy_key del VPS.
 set -euo pipefail
 
-REPO_DIR=/opt/whatsapp-bot-tramites
+# REPO_DIR llega del entorno cuando lo llama deploy/entrada-jenkins.sh (el checkout donde vive) y en las
+# pruebas (tests/test_despliegue_jenkins.py); desde un cron vale la ruta de siempre.
+REPO_DIR=${REPO_DIR:-/opt/whatsapp-bot-tramites}
 BRANCH=production
 
 # ponytail: todo lo que corre DESPUÉS de "git reset --hard" vive dentro de

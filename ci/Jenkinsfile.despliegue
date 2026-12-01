@@ -1,0 +1,54 @@
+// Despliegue del bot de trámites al VPS desde el Jenkins del equipo (job «tramites-despliegue»).
+//
+// El Jenkinsfile de la raíz es la puerta de cada rama local y no lleva credenciales. Este archivo es otro
+// job: lee la rama production de GitHub (la misma que solo `promote` mueve, tras test + build de
+// Actions) y, cuando avanza, le pide al VPS que la despliegue. La lógica vive en ci/desplegar.sh, del lado
+// de Jenkins, y en deploy/entrada-jenkins.sh, del lado del VPS, que es la única orden que su llave puede
+// correr allá.
+//
+// Disparo: el pollSCM de abajo revisa production en GitHub cada 2 min (el repo es público: Jenkins no
+// necesita credencial para leerlo). Jenkins registra el sondeo al correr el primer build, así que el job
+// recién creado se lanza una vez a mano: jenkinsctl build tramites-despliegue. Si el VPS ya sirve la punta,
+// ese build solo verifica.
+// Resultado: jenkinsctl result tramites-despliegue
+//
+// Reglas (skills jenkins-local y devops-senior), las mismas que el Jenkinsfile de la raíz:
+//  - Declarativo, agente en contenedor fijado por digest, args '--cpus=4 -m 4g', sin --privileged ni el
+//    socket de Docker.
+//  - Las credenciales se atan SOLO dentro de la etapa que las usa (withCredentials) y nada las imprime.
+// tests/test_ci_jenkins.py vigila estas reglas y que el Jenkinsfile de la raíz siga sin credenciales.
+pipeline {
+  agent none
+
+  options {
+    timestamps()
+    timeout(time: 30, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '50'))
+    // Dos deploys nunca se enciman. Tampoco se aborta uno a medias: el siguiente espera su turno.
+    disableConcurrentBuilds()
+  }
+
+  // Sin esto production avanza y nadie despliega, en silencio.
+  triggers {
+    pollSCM('H/2 * * * *')
+  }
+
+  stages {
+    stage('Despliegue al VPS') {
+      agent {
+        dockerfile {
+          filename 'ci/Dockerfile.despliegue'
+          args '--cpus=4 -m 4g'
+        }
+      }
+      steps {
+        withCredentials([
+          sshUserPrivateKey(credentialsId: 'vps-tramites', keyFileVariable: 'SSH_LLAVE', usernameVariable: 'SSH_USUARIO'),
+          string(credentialsId: 'vps-tramites-huella', variable: 'SSH_HUELLA')
+        ]) {
+          sh 'ci/desplegar.sh "${GIT_COMMIT:-$(git rev-parse HEAD)}"'
+        }
+      }
+    }
+  }
+}
