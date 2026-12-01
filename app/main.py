@@ -21,6 +21,7 @@ from app import (
     alta_manual_barrido,
     archive,
     authlog,
+    autocobro_panel,
     autocobro_publico,
     catalog_admin,
     clients,
@@ -273,6 +274,7 @@ app.include_router(stripe_webhook.router)
 app.include_router(dashboard.router)
 app.include_router(cobranza_panel.router)
 app.include_router(cobro_manual.router)
+app.include_router(autocobro_panel.router)
 app.include_router(inbox.router)
 app.include_router(crm.router)
 app.include_router(agente_web.router)

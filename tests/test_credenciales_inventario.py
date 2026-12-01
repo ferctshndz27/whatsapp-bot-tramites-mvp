@@ -92,6 +92,9 @@ NO_SON_CREDENCIALES = {
     # `office_credential` — la tabla de §2.2 guarda valores CIFRADOS.
     "COBRO_MONTO_MAXIMO_CENTAVOS",
     "OXXO_DIAS_VENCIMIENTO",
+    # Perilla del panel del autocobro: un interruptor de conducta (apagado hasta la revisión legal de
+    # los términos, spec autocobranza §9). No es un secreto.
+    "AUTOCOBRO_PANEL",
     "CARGA_MAXIMA_ASESOR",
     "MENSUALIDAD_AVISO_DIAS",  # días de antelación de «por vencer» (calendario de cobranza)
     "REPARTO_AUTOMATICO",
