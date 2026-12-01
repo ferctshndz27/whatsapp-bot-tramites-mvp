@@ -9,11 +9,12 @@ el de siempre — la capa nueva no puede cambiar nada si nadie la prendió.
 
 from types import SimpleNamespace
 
+import pytest
 from sqlmodel import Session, select
 
 import app.db as db
-from app import rag
 import app.nlu as nlu
+from app import rag
 from app.config import settings
 from app.conversation import (
     INFO_REPLY,
@@ -321,6 +322,22 @@ def test_top_k_ordena_por_similitud(monkeypatch, tmp_path):
     assert contexto == "Atendemos sábados de 9 a 13 h."
 
 
+def test_un_vector_de_menos_no_deja_documentos_con_el_vector_de_su_vecino(monkeypatch):
+    """El caché de vectores vive lo que vive el proceso. Si el servidor de embeddings devuelve un
+    vector de menos y se emparejara en orden, cada documento después del hueco quedaría con el
+    vector de su vecino: la búsqueda traería párrafos que no tienen que ver con la pregunta hasta
+    el próximo reinicio. El turno falla (quien llama lo atrapa y el híbrido de producción sigue por
+    léxico) y el caché queda como estaba."""
+    monkeypatch.setattr(rag, "_docs", lambda *_: ["Atendemos sábados.", "Pedimos la CURP.", "Enviamos por correo."])
+    monkeypatch.setattr(rag, "_embed", lambda texts: [[1.0, 0.0]] * (len(texts) - 1))
+    vectorial = rag.TopKVectorial()
+
+    with pytest.raises(ValueError, match=r"zip\(\) argument 2 is shorter"):
+        vectorial.puntuados("sábados")
+
+    assert vectorial._cache == {}, "quedaron documentos en el caché con un vector que no es el suyo"
+
+
 def test_embed_acepta_forma_ollama_y_openai(monkeypatch):
     capturado = {}
 
@@ -352,6 +369,15 @@ def test_coseno_casos_borde():
     assert rag._coseno([1.0, 0.0], [0.0, 1.0]) == 0.0
     assert abs(rag._coseno([1.0, 2.0], [1.0, 2.0]) - 1.0) < 1e-9
     assert rag._coseno([0.0, 0.0], [1.0, 2.0]) == 0.0
+
+
+def test_vectores_de_otra_dimension_no_dan_un_coseno():
+    """Si labs cambia el modelo de embeddings detrás de la misma URL, los vectores del caché y el
+    de la pregunta dejan de medir lo mismo. zip() sin strict calculaba el coseno sobre la parte que
+    coincide: [1, 0, 0] contra [1, 0] daba 1.0, «idénticos», y viajaba un párrafo cualquiera como
+    el más relevante. Ahora es un error que quien llama atrapa."""
+    with pytest.raises(ValueError, match=r"zip\(\) argument 2 is shorter"):
+        rag._coseno([1.0, 0.0, 0.0], [1.0, 0.0])
 
 
 def test_fallo_de_embeddings_no_revienta_answer(monkeypatch):

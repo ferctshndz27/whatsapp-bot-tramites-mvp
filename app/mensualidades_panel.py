@@ -10,19 +10,20 @@ baja y el pago llegan en las fases siguientes del plan.
 """
 
 import logging
-from urllib.parse import urlencode
 from collections import Counter
-from datetime import date
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
-from sqlalchemy import exists, func, or_
+from sqlalchemy import exists, func
 from sqlmodel import select
 
-from app import mensualidades as dom
-from app import mensualidades_captura as captura
-from app import mensualidades_export as export
-from app import mensualidades_pago as pago
+from app import (
+    mensualidades as dom,
+    mensualidades_captura as captura,
+    mensualidades_export as export,
+    mensualidades_pago as pago,
+)
 from app.audit import log_admin
 from app.auth import alcance, is_admin
 from app.config import settings
@@ -266,7 +267,7 @@ def mensualidades(
             "error_pago": pago.MENSAJES_PAGO.get(err, ""),
             "pagada": pagada in ("1", "0"),
             "pagada_deshecha": pagada == "0",
-            "mes_param": mes if mes else "",
+            "mes_param": mes or "",
             "aviso": aviso,
         },
     )

@@ -1,13 +1,12 @@
 import io
 import json
-from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
-
-import bcrypt
 import pathlib
 import re
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
+import bcrypt
 import pytest
 from fastapi import UploadFile
 from fastapi.testclient import TestClient
@@ -21,8 +20,14 @@ from app.main import app
 from app.media_store import save_upload
 from app.models import ChatMember, ChatRoom, MessageReaction, MessageReminder, TeamMessage, User
 from app.team_chat import (
-    active_reminders, create_room, team_chat, team_delete_message, team_remind,
-    team_room_messages, team_send, team_send_media,
+    active_reminders,
+    create_room,
+    team_chat,
+    team_delete_message,
+    team_remind,
+    team_room_messages,
+    team_send,
+    team_send_media,
 )
 
 
@@ -40,7 +45,7 @@ def _upload(filename: str, content_type: str, data: bytes) -> UploadFile:
 
 def test_send_text_message(monkeypatch, session):
     monkeypatch.setattr(db, "engine", session.get_bind())
-    
+
     # Init general room
     team_chat(_request("ana"))
     room = session.exec(select(ChatRoom)).first()
@@ -97,7 +102,7 @@ def test_media_too_big_rejected(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "media_dir", str(tmp_path))
 
     big = b"x" * (5 * 1024 * 1024 + 1)
-    web, disk, err = save_upload(_upload("foto.jpg", "image/jpeg", big))
+    _web, _disk, err = save_upload(_upload("foto.jpg", "image/jpeg", big))
     assert err == "peso"
 
 
@@ -184,7 +189,7 @@ def test_un_miembro_si_pone_su_recordatorio_y_le_llega(monkeypatch, session):
 
     assert team_remind(_request("ana"), msg.id, remind_in_minutes=1).status_code == 200
     (rem,) = _recordatorios_de(session, "ana")
-    rem.remind_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)
+    rem.remind_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1)
     session.add(rem)
     session.commit()
 
@@ -208,7 +213,7 @@ def test_al_entregar_se_vuelve_a_comprobar_el_acceso(monkeypatch, session, caso)
         msg.habilitado = False
         session.add(msg)
     session.add(MessageReminder(message_id=msg.id, username=quien,
-                                remind_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)))
+                                remind_at=datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1)))
     session.commit()
 
     assert json.loads(active_reminders(_request(quien)).body) == []
@@ -625,7 +630,7 @@ def test_lo_anterior_al_borrado_ya_no_se_toca_ni_se_recuerda(dm_de_ana_y_beto):
     ana = _entrar("ana")
     with Session(dm.engine) as s:
         s.add(MessageReminder(message_id=dm.mensaje, username="ana",
-                              remind_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)))
+                              remind_at=datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1)))
         s.commit()
     ana.post(f"/team/rooms/{dm.sala}/delete")
 
@@ -763,7 +768,7 @@ def test_el_espejo_mssql_guarda_cuando_se_elimino_el_chat(monkeypatch):
         def begin(self):
             yield _Conexion()
 
-    monkeypatch.setattr(archive, "_get_engine", lambda: _Motor())
+    monkeypatch.setattr(archive, "_get_engine", _Motor)
     miembro = ChatMember(id=7, room_id=3, username="ana", borrado_at=datetime(2026, 9, 10, 12, 0))
 
     archive.archive_chat_member(miembro)

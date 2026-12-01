@@ -65,22 +65,3 @@ def monto_editable(centavos: int) -> str:
     signo = "-" if centavos < 0 else ""
     entero, resto = divmod(abs(centavos), 100)
     return f"{signo}{entero}.{resto:02d}"
-
-
-if __name__ == "__main__":  # pragma: no cover
-    assert parse_monto("1,250.00") == 125000
-    assert parse_monto("$1250") == 125000
-    assert parse_monto("19.99") == 1999  # int(float(...)*100) daría 1998
-    for malo in ("", "0", "-5", "1250.005", "abc", "1e3", "1.234,56", "NaN"):
-        try:
-            parse_monto(malo)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError(f"parse_monto aceptó {malo!r}")
-    assert formato_monto(125050) == "$1,250.50 MXN"
-    assert formato_monto(-990) == "-$9.90 MXN"
-    # Ida y vuelta exacto: lo que se prellena en el input debe volver igual.
-    for centavos in (1000, 125050, 999_999_99):
-        assert parse_monto(monto_editable(centavos)) == centavos, centavos
-    print("ok")

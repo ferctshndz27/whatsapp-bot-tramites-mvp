@@ -528,6 +528,6 @@ def barrer_todo() -> dict:
         try:
             resultados[barrido.__name__] = barrido()
         except Exception as exc:
-            logger.warning("Barrido %s falló: %s", barrido.__name__, exc)
+            logger.warning("Barrido %s falló: %s", barrido.__name__, exc, exc_info=True)
             resultados[barrido.__name__] = {"error": str(exc)}
     return resultados

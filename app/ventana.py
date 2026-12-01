@@ -23,7 +23,7 @@ se PUEDE mandar; a partir de esa fecha ya no dice que sea gratis. Quién mide el
 costo es `app/medidor.py`, que no adivina: copia lo que Meta reporta.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_
 from sqlmodel import col, select
@@ -48,7 +48,7 @@ WINDOW_HOURS = 24
 def as_utc(dt: datetime) -> datetime:
     """SQLite devuelve los datetime sin tzinfo; compararlos con un `now()`
     consciente de zona revienta. Se asume UTC, que es como se guardan."""
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def abierta(last_in_at: datetime | None) -> bool:
@@ -57,14 +57,14 @@ def abierta(last_in_at: datetime | None) -> bool:
     libre."""
     if last_in_at is None:
         return False
-    return datetime.now(timezone.utc) - as_utc(last_in_at) < timedelta(hours=WINDOW_HOURS)
+    return datetime.now(UTC) - as_utc(last_in_at) < timedelta(hours=WINDOW_HOURS)
 
 
 def horas_restantes(last_in_at: datetime | None) -> float:
     """Horas que le quedan a la ventana. 0.0 si ya cerró o nunca existió."""
     if last_in_at is None:
         return 0.0
-    transcurridas = (datetime.now(timezone.utc) - as_utc(last_in_at)).total_seconds() / 3600
+    transcurridas = (datetime.now(UTC) - as_utc(last_in_at)).total_seconds() / 3600
     return max(0.0, WINDOW_HOURS - transcurridas)
 
 

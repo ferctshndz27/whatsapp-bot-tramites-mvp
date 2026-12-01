@@ -290,4 +290,4 @@ def test_el_texto_libre_sigue_igual(s):
 
 
 def test_el_modulo_expone_lo_que_el_bot_usa():
-    assert formato_caso.COMANDOS == {"formato", "ayuda"}
+    assert {"formato", "ayuda"} == formato_caso.COMANDOS

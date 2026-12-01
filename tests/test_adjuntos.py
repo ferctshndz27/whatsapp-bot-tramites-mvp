@@ -7,6 +7,7 @@ una subida a los 30 (por eso se renueva); Twilio conserva lo recibido hasta que 
 HTTP Basic; ninguno acepta WebP como imagen.
 """
 
+import logging
 from datetime import timedelta
 
 import bcrypt
@@ -269,6 +270,34 @@ def test_meta_no_descarga_una_url_sin_https_ni_lo_que_pesa_de_mas(monkeypatch):
     assert whatsapp_client.descargar_media("m", 1000) is None
     monkeypatch.setattr(httpx, "get", lambda *a, **k: _Info({"url": "https://x/y", "file_size": 5000}))
     assert whatsapp_client.descargar_media("m", 1000) is None
+
+
+def _sin_red(*a, **k):
+    raise httpx.ConnectError("sin red")
+
+
+@pytest.mark.parametrize("llamada", [
+    pytest.param(lambda: whatsapp_client.descargar_media("mid-1", 1000), id="meta-descarga"),
+    pytest.param(lambda: whatsapp_client.subir_media(PDF, "application/pdf"), id="meta-subida"),
+    pytest.param(lambda: twilio_client.descargar_media("msg:MM1", 1000), id="twilio-descarga"),
+])
+def test_un_fallo_del_proveedor_queda_en_el_log_con_traceback_y_sin_la_credencial(
+    llamada, monkeypatch, caplog
+):
+    """Antes se registraba solo el texto de la excepción: sin traceback no se sabe en qué paso
+    falló (pedir la URL, bajarla, subir) y el adjunto que el asesor no puede abrir se queda sin
+    diagnóstico. El traceback suma líneas de código, no valores: la credencial viaja en una
+    cabecera o en auth y no debe aparecer en el log."""
+    monkeypatch.setattr(whatsapp_client, "_credenciales_media", lambda: ("TOKEN-META-SECRETO", "pnid"))
+    monkeypatch.setattr(twilio_client, "credencial",
+                        lambda nombre, **k: {"TWILIO_AUTH_TOKEN": "TOKEN-TWILIO-SECRETO"}.get(nombre, "AC1"))
+    monkeypatch.setattr(httpx, "get", _sin_red)
+    monkeypatch.setattr(httpx, "post", _sin_red)
+    with caplog.at_level(logging.ERROR):
+        assert llamada() is None
+    fallos = [r for r in caplog.records if r.getMessage().startswith("Fallo al")]
+    assert fallos and fallos[0].exc_info, "el fallo del proveedor se registró sin traceback"
+    assert "SECRETO" not in caplog.text, "la credencial salió en el log"
 
 
 # --- Salida desde el CRM ----------------------------------------------------------------

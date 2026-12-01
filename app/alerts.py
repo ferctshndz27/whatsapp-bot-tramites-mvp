@@ -15,7 +15,7 @@ el conteo de propuestas de `SynonymProposal`, sin reimplementar nada.
 """
 
 import logging
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta
 
 from sqlmodel import Session, func, select
 
@@ -56,7 +56,7 @@ def _no_entendidos_stats(session: Session, days: int = NO_ENTENDIDOS_DAYS,
     existe todavía. Un porcentaje combinado que dispara de más es un aviso de
     sobra; uno por oficina que nadie recibe es un aviso perdido.
     """
-    cutoff = (utcnow() - timedelta(days=days)).astimezone(timezone.utc).replace(tzinfo=None)
+    cutoff = (utcnow() - timedelta(days=days)).astimezone(UTC).replace(tzinfo=None)
     # Una tupla vacía = sin condición. Pasar `True` a .where() le entrega un bool
     # de Python a SQLAlchemy y funciona por casualidad, no por contrato.
     de_la_oficina = () if office_id is None else (NluEvent.office_id == office_id,)
@@ -109,16 +109,16 @@ def current_rules(session: Session) -> list[tuple[str, str, str, str, float | No
             fired.append((
                 "no_entendidos_alto", "critical",
                 "Muchos mensajes sin entender",
-                f"El {pct:g}% de los mensajes de los últimos {NO_ENTENDIDOS_DAYS} días "
-                f"no se entendió ({total} en total). Revisa los grupos y agrega sinónimos.",
+                (f"El {pct:g}% de los mensajes de los últimos {NO_ENTENDIDOS_DAYS} días "
+                f"no se entendió ({total} en total). Revisa los grupos y agrega sinónimos."),
                 pct,
             ))
         elif pct >= NO_ENTENDIDOS_WARN_PCT:
             fired.append((
                 "no_entendidos_alto", "warn",
                 "Suben los mensajes sin entender",
-                f"El {pct:g}% de los mensajes de los últimos {NO_ENTENDIDOS_DAYS} días "
-                f"no se entendió ({total} en total). Conviene revisar los grupos.",
+                (f"El {pct:g}% de los mensajes de los últimos {NO_ENTENDIDOS_DAYS} días "
+                f"no se entendió ({total} en total). Conviene revisar los grupos."),
                 pct,
             ))
 
@@ -128,8 +128,8 @@ def current_rules(session: Session) -> list[tuple[str, str, str, str, float | No
         fired.append((
             "propuestas_pendientes", "warn",
             "Propuestas sin revisar",
-            f"Hay {pendientes} propuestas de sinónimo esperando tu aprobación. "
-            "Apruébalas o descártalas para que el bot mejore.",
+            (f"Hay {pendientes} propuestas de sinónimo esperando tu aprobación. "
+            "Apruébalas o descártalas para que el bot mejore."),
             float(pendientes),
         ))
 
@@ -154,15 +154,15 @@ def current_rules(session: Session) -> list[tuple[str, str, str, str, float | No
     if free_pct < DISCO_CRIT_PCT:
         fired.append((
             "disco_bajo", "critical", "Disco casi lleno",
-            f"Queda {free_pct}% de disco libre ({disk['free_gb']} GB). "
-            "Libera espacio con urgencia o el bot puede dejar de guardar.",
+            (f"Queda {free_pct}% de disco libre ({disk['free_gb']} GB). "
+            "Libera espacio con urgencia o el bot puede dejar de guardar."),
             float(free_pct),
         ))
     elif free_pct < DISCO_WARN_PCT:
         fired.append((
             "disco_bajo", "warn", "Poco espacio en disco",
-            f"Queda {free_pct}% de disco libre ({disk['free_gb']} GB). "
-            "Conviene liberar espacio pronto.",
+            (f"Queda {free_pct}% de disco libre ({disk['free_gb']} GB). "
+            "Conviene liberar espacio pronto."),
             float(free_pct),
         ))
 

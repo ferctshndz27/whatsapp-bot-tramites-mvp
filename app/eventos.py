@@ -42,8 +42,7 @@ import signal
 import threading
 
 from sqlalchemy import event
-from sqlalchemy.orm import Session as SesionSQLAlchemy
-from sqlalchemy.orm import object_session
+from sqlalchemy.orm import Session as SesionSQLAlchemy, object_session
 
 from app.models import Message
 

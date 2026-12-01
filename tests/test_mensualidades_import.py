@@ -70,9 +70,14 @@ def test_nombre_sin_espacios_sobrantes_y_alta_desde_serial():
     assert d["fecha_inicio"] == date(2025, 1, 26)
 
 
-@pytest.mark.parametrize("malo", [dict(NOMBRE=""), dict(CLIENTE=""), dict(MODALIDAD="XYZ"), dict(ESTATUS="?")])
-def test_filas_inservibles_se_rechazan(malo):
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize(("malo", "motivo"), [
+    (dict(NOMBRE=""), "sin nombre"),
+    (dict(CLIENTE=""), "sin código de cliente"),
+    (dict(MODALIDAD="XYZ"), "modalidad desconocida"),
+    (dict(ESTATUS="?"), "estatus desconocido"),
+])
+def test_filas_inservibles_se_rechazan(malo, motivo):
+    with pytest.raises(ValueError, match=motivo):
         normalizar(_fila(**malo))
 
 

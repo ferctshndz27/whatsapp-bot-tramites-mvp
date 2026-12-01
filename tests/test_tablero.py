@@ -243,14 +243,14 @@ def test_reordenar_exige_cada_columna_propia_exactamente_una_vez():
         assert t.ids[0] == 1, "la prueba de bool necesita que la primera columna sea la 1"
         for malo in (
             t.ids[:-1],
-            t.ids + [t.ids[0]],
-            t.ids[:-1] + [ajena],
+            [*t.ids, t.ids[0]],
+            [*t.ids[:-1], ajena],
             [str(i) for i in t.ids],
-            [True] + t.ids[1:],
+            [True, *t.ids[1:]],
             "1,2,3,4",
             None,
         ):
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="cada una de tus etapas una sola vez"):
                 tablero.reordenar(s, "ana", malo)
         assert tablero.cargar(s, "ana").ids == t.ids
 

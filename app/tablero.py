@@ -188,7 +188,7 @@ def cargar(session, usuario: str) -> Tablero:
         activas=sorted((c for c in todas if c.habilitado), key=lambda c: (c.ord, c.id)),
         todas={c.id: c for c in todas},
         por_origen={c.origen_id: c.id for c in todas if c.origen_id is not None},
-        ubicaciones={phone: columna_id for phone, columna_id in ubicaciones},
+        ubicaciones=dict(ubicaciones),
         etapas_globales=[e.id for e in _etapas_globales(session)],
     )
 

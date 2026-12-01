@@ -15,8 +15,7 @@ import json
 import pytest
 
 import app.db as db
-from app import messaging, twilio_client, webhook
-from app.catalog import catalog
+from app import twilio_client, webhook
 from app.config import settings
 from app.conversation import (
     CASO_BOTONES,
@@ -26,7 +25,7 @@ from app.conversation import (
     handle_incoming,
     presentation,
 )
-from app.models import PROVIDER_META, PROVIDER_TWILIO, Conversation, Ticket
+from app.models import PROVIDER_TWILIO, Conversation
 
 PHONE = "5215540000001"
 SID_CASO = "HX00000000000000000000000000000c01"

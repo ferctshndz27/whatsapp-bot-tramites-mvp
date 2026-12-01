@@ -12,7 +12,7 @@ viene de Stripe se escribe también ahí con id sintético, así el replay
 
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
 from sqlalchemy import or_
@@ -23,12 +23,12 @@ from app.config import settings
 from app.credenciales import credencial
 from app.dinero import formato_monto
 from app.models import (
+    OFICINA_TLAXCALA_ID,
     Alert,
     Client,
     Cobro,
     EventoPasarela,
     IntentoCobro,
-    OFICINA_TLAXCALA_ID,
     Ticket,
     TicketActivity,
     utcnow,
@@ -93,7 +93,7 @@ MENSAJE_PAGADO = (
 def _epoch_a_dt(epoch: int | float | None) -> datetime | None:
     if not epoch:
         return None
-    return datetime.fromtimestamp(epoch, tz=timezone.utc).replace(tzinfo=None)
+    return datetime.fromtimestamp(epoch, tz=UTC).replace(tzinfo=None)
 
 
 def naive_utc(dt: datetime) -> datetime:
@@ -102,13 +102,13 @@ def naive_utc(dt: datetime) -> datetime:
     los barridos y las reglas de alerta."""
     if dt.tzinfo is None:
         return dt
-    return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt.astimezone(UTC).replace(tzinfo=None)
 
 
 def aware_utc(dt: datetime) -> datetime:
     """El camino inverso: una fecha leída de la base, comparable con utcnow()."""
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
+        return dt.replace(tzinfo=UTC)
     return dt
 
 
@@ -366,7 +366,8 @@ def nuevo_intento(
 ) -> IntentoCobro:
     """Write-ahead log: la fila (con su clave de idempotencia) debe quedar
     COMMITEADA antes de la primera llamada de red. Exige cobro.id (flush)."""
-    assert cobro.id, "flush antes de crear el intento: la clave lleva el id"
+    if not cobro.id:
+        raise ValueError("flush antes de crear el intento: la clave lleva el id")
     ultimo = session.exec(
         select(IntentoCobro)
         .where(IntentoCobro.cobro_id == cobro.id)
@@ -728,7 +729,7 @@ def _aplicar_a_cobro(
 
     absorber_datos(cobro, obj, evento)
 
-    if tipo in ("checkout.session.completed",):
+    if tipo == "checkout.session.completed":
         if obj.get("payment_status") == "paid":
             return _aplicar_pago(session, cobro, evento, obj)
         # ESTE EVENTO NO ES UN PAGO (payment_status=unpaid): es el voucher
@@ -1056,7 +1057,8 @@ def recomputar_estado(session: Session, cobro_id: int) -> Cobro:
     con otro cobro vivo, se deja sin candado y se levanta Alert: NUNCA
     duplicar instrumentos cobrables."""
     cobro = session.get(Cobro, cobro_id)
-    assert cobro is not None, f"cobro {cobro_id} no existe"
+    if cobro is None:
+        raise LookupError(f"cobro {cobro_id} no existe")
 
     for campo in _CAMPOS_REPLAY:
         setattr(cobro, campo, None)

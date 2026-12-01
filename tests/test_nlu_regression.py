@@ -45,7 +45,7 @@ class Caso:
                      aparece en suggestions() (o sea, el cliente ve el mini-menú).
     """
 
-    __slots__ = ("texto", "tipo", "espera", "resuelve", "en_sugerencias")
+    __slots__ = ("en_sugerencias", "espera", "resuelve", "texto", "tipo")
 
     def __init__(self, texto, tipo, espera=None, resuelve=True, en_sugerencias=True):
         self.texto = texto

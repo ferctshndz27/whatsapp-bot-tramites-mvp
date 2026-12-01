@@ -14,18 +14,17 @@ import itertools
 import json
 import logging
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-
-from app.catalog import catalog
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
 import app.db as db
 import app.webhook as webhook
 import app.whatsapp_client as whatsapp_client
+from app.catalog import catalog
 from app.config import settings
 from app.main import app
 from app.models import (
@@ -675,13 +674,13 @@ def test_statuses_de_meta_actualizan_el_mensaje_del_wamid_correspondiente(wa, ca
     with _db() as session:
         rows = _messages(session)
         assert len(rows) == 2  # el status no crea filas
-        salida = [m for m in rows if m.direction == Direction.OUT][0]
+        salida = next(m for m in rows if m.direction == Direction.OUT)
         assert salida.wa_status == "read"
         marca = salida.wa_status_at
         if marca.tzinfo is not None:
-            marca = marca.astimezone(timezone.utc).replace(tzinfo=None)
+            marca = marca.astimezone(UTC).replace(tzinfo=None)
         assert marca == datetime(2023, 11, 14, 22, 15, 20)  # 1700000120 UTC
-        entrante = [m for m in rows if m.direction == Direction.IN][0]
+        entrante = next(m for m in rows if m.direction == Direction.IN)
         assert entrante.wa_status is None  # el wamid ajeno no tocó nada más
 
 

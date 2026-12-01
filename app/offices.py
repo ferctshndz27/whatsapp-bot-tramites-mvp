@@ -37,6 +37,7 @@ from app.config import CREDENCIALES
 from app.db import get_session
 from app.models import OFICINA_TLAXCALA_ID, Office, User
 from app.templating import templates
+
 # El GLOBAL: una oficina y sus llaves son de todas (auth.is_admin_global).
 from app.users import _global_or_redirect, mover_de_oficina
 
@@ -88,9 +89,9 @@ def _render_lista(request: Request, admin: str, error=None, ok=None):
         resumen.append({
             "oficina": oficina,
             "usuarios": conteo.get(oficina.id, 0),
-            "propias": sum(1 for l in llaves if l["estado"] == credenciales.PROPIA),
-            "ilegibles": sum(1 for l in llaves if l["estado"] == credenciales.ILEGIBLE),
-            "ausentes": sum(1 for l in llaves if l["estado"] == credenciales.AUSENTE),
+            "propias": sum(1 for llave in llaves if llave["estado"] == credenciales.PROPIA),
+            "ilegibles": sum(1 for llave in llaves if llave["estado"] == credenciales.ILEGIBLE),
+            "ausentes": sum(1 for llave in llaves if llave["estado"] == credenciales.AUSENTE),
         })
     return templates.TemplateResponse(
         request, "oficinas.html",
@@ -141,7 +142,7 @@ def _normalizar(nombre: str, slug: str, ciudad: str):
     # El slug es la URL de /webhooks/stripe/{slug} del PR 5: lo que se acepte
     # hoy es el endpoint de mañana. Un slug con espacios o acentos se guarda sin
     # ruido y rompe allá, lejos de aquí.
-    if not slug or not all(c.isalnum() and c.isascii() or c == "-" for c in slug):
+    if not slug or not all((c.isalnum() and c.isascii()) or c == "-" for c in slug):
         return None, ("El slug solo admite minúsculas, números y guiones "
                       "(será la URL del webhook).")
     return (nombre, slug, ciudad), None

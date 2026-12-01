@@ -22,7 +22,7 @@ import secrets
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 
 from sqlmodel import Session, select
@@ -58,7 +58,7 @@ def hash_token(token: str) -> str:
 
 def _naive_utc(dt: datetime) -> datetime:
     """SQLite devuelve datetimes sin zona; en la app siempre son UTC."""
-    return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+    return dt.astimezone(UTC).replace(tzinfo=None) if dt.tzinfo else dt
 
 
 def _ahora() -> datetime:

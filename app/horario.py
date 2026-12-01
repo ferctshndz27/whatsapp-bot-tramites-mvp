@@ -19,7 +19,7 @@ estamos.
 
 import json
 import logging
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 from app.templating import BUSINESS_TZ
@@ -109,7 +109,7 @@ def _local(cuando: datetime | None) -> datetime:
     """
     cuando = cuando or ahora()
     if cuando.tzinfo is None:
-        cuando = cuando.replace(tzinfo=timezone.utc)
+        cuando = cuando.replace(tzinfo=UTC)
     return cuando.astimezone(BUSINESS_TZ)
 
 

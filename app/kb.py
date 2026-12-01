@@ -7,10 +7,9 @@ la alimenta desde el panel Catálogo (campo requisitos).
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
-from app.templating import templates
 
-from app.auth import is_admin
 from app.catalog import catalog
+from app.templating import templates
 
 router = APIRouter()
 

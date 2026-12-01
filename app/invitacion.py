@@ -23,7 +23,7 @@ from sqlmodel import Session, select
 
 from app import messaging, ventana
 from app.conversation import _log_message
-from app.models import Client, Direction, Message, Plantilla, Ticket, TicketActivity, utcnow
+from app.models import Client, Direction, Message, Plantilla, Ticket, utcnow
 
 CODIGO_PLANTILLA = "invitacion_folio"
 

@@ -100,7 +100,9 @@ def _request(
                 error_mensaje=str(exc)[:500], indeterminado=True,
             )
             if intento == MAX_RETRIES:
-                logger.error("Stripe sin respuesta (%s %s): %s", metodo, path, exc)
+                logger.error(  # noqa: TRY400 — fallo de red: el traceback de httpx no agrega nada al mensaje
+                    "Stripe sin respuesta (%s %s): %s", metodo, path, exc,
+                )
                 return ultima
         else:
             request_id = r.headers.get("Request-Id")
@@ -276,8 +278,7 @@ def crear_checkout_session(
         "success_url": success_url,
         "cancel_url": cancel_url,
     }
-    i = 0
-    for metodo in metodos:
+    for i, metodo in enumerate(metodos):
         if metodo == "spei":
             # SPEI en Stripe MX no es un payment_method_type plano: es
             # customer_balance con transferencia bancaria mx, y exige Customer.
@@ -286,7 +287,6 @@ def crear_checkout_session(
             data["payment_method_options[customer_balance][bank_transfer][type]"] = "mx_bank_transfer"
         else:
             data[f"payment_method_types[{i}]"] = metodo
-        i += 1
     if customer_id:
         # Excluyente con customer_creation: mandar ambos es un 400.
         data["customer"] = customer_id

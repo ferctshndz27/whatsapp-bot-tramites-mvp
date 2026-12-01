@@ -49,7 +49,7 @@ def _fecha(v) -> date | None:
         return None
     if re.fullmatch(r"\d+(\.0+)?", v):  # serial de Excel
         return date(1899, 12, 30) + timedelta(days=int(float(v)))
-    return datetime.strptime(v[:10], "%Y-%m-%d").date()
+    return datetime.strptime(v[:10], "%Y-%m-%d").date()  # noqa: DTZ007 — solo se queda la fecha
 
 
 def _codigo(v) -> str:

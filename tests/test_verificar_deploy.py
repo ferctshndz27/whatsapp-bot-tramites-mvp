@@ -135,7 +135,7 @@ def _entorno(banco, **extra):
 
 def _correr(banco, *args, entorno=None, timeout=90):
     env = _entorno(banco, **(entorno or {}))
-    return subprocess.run(["bash", str(SCRIPT), *args], capture_output=True, text=True, env=env, timeout=timeout)
+    return subprocess.run(["bash", str(SCRIPT), *args], check=False, capture_output=True, text=True, env=env, timeout=timeout)
 
 
 def _desplegar(banco, archivos, mensaje="v2"):
@@ -347,8 +347,8 @@ def test_el_dockerignore_no_saca_nada_de_lo_que_la_imagen_copia():
     ]
     assert fuentes, "no encontré ningún COPY en el Dockerfile"
     invasores = []
-    for patron in (RAIZ / ".dockerignore").read_text(encoding="utf-8").splitlines():
-        patron = patron.strip()
+    for linea in (RAIZ / ".dockerignore").read_text(encoding="utf-8").splitlines():
+        patron = linea.strip()
         if not patron or patron.startswith("#"):
             continue
         limpio = patron.rstrip("/")
@@ -367,7 +367,7 @@ def test_el_dockerignore_no_saca_nada_de_lo_que_la_imagen_copia():
 def test_sin_argumentos_explica_las_tres_fases():
     """La ayuda se leía por número de renglón; la directiva de shellcheck del
     encabezado los recorrió y la ayuda dejó de decir cómo se llama cada fase."""
-    r = subprocess.run(["bash", str(SCRIPT)], capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["bash", str(SCRIPT)], check=False, capture_output=True, text=True, timeout=30)
     assert r.returncode == 2
     for fase in ("verificar-deploy.sh antes", "verificar-deploy.sh durante <sha>", "verificar-deploy.sh despues <sha>"):
         assert fase in r.stdout, r.stdout

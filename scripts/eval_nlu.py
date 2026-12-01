@@ -27,6 +27,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
+# Los imports del repo van después de poner su raíz en sys.path: de ahí los E402.
 from sqlmodel import SQLModel, create_engine  # noqa: E402
 
 import app.db as db  # noqa: E402
@@ -53,7 +54,7 @@ def _percentil(valores: list[float], p: float) -> float:
     if not valores:
         return 0.0
     ordenados = sorted(valores)
-    indice = min(int(round(p * (len(ordenados) - 1))), len(ordenados) - 1)
+    indice = min(round(p * (len(ordenados) - 1)), len(ordenados) - 1)
     return ordenados[indice]
 
 

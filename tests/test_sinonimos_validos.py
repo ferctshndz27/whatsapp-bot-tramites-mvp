@@ -18,17 +18,15 @@ el panel (`add_synonym`, `update_service`), el minero y los grupos.
 
 from __future__ import annotations
 
-import json
+from types import SimpleNamespace
 
 import pytest
 from sqlmodel import select
 
 import app.db as db
 import app.synonym_miner as miner
-from app.catalog import Catalog, catalog, motivo_requisitos_invalidos, una_linea
-from types import SimpleNamespace
-
-from app.models import NluEvent, SynonymProposal, User, utcnow
+from app.catalog import catalog, motivo_requisitos_invalidos, una_linea
+from app.models import NluEvent, SynonymProposal, User
 
 ACTA = "sb-acta-nacimiento"
 DIVORCIO = "sb-acta-divorcio"

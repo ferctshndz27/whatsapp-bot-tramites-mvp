@@ -24,7 +24,9 @@ CLIENTE = "525500000077"
 
 
 @pytest.fixture(autouse=True)
-def _base(monkeypatch):
+def salidas(monkeypatch):
+    """Base de cada prueba (BD en memoria con su colaborador, sin espejo ni geoip) y la lista de lo
+    que el servidor mandó por Meta o por Twilio: en un chat web tiene que quedar vacía."""
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     monkeypatch.setattr(db, "engine", engine)
     db.init_db()
@@ -58,7 +60,7 @@ def test_rechaza_lo_que_no_es_un_mensaje(cuerpo):
     assert _cliente().post("/crm/api/agente/entrante", json=cuerpo).status_code == 400
 
 
-def test_contesta_por_el_cerebro_del_bot_con_canal_web(_base):
+def test_contesta_por_el_cerebro_del_bot_con_canal_web(salidas):
     r = _cliente().post("/crm/api/agente/entrante",
                         json={"phone": CLIENTE, "text": "hola", "wa_id": "3EB0AAA"})
     assert r.status_code == 200
@@ -67,10 +69,10 @@ def test_contesta_por_el_cerebro_del_bot_con_canal_web(_base):
     with Session(db.engine) as s:
         assert s.get(Conversation, CLIENTE).provider == PROVIDER_WEB
         filas = s.exec(select(Message).where(Message.phone == CLIENTE)).all()
-        assert [m.direction for m in filas][0] == Direction.IN
+        assert filas[0].direction == Direction.IN
         assert filas[0].wa_message_id == "web:3EB0AAA"
         assert any(m.direction == Direction.OUT for m in filas)
-    assert _base == []  # el servidor no mandó nada por ningún proveedor
+    assert salidas == []  # el servidor no mandó nada por ningún proveedor
 
 
 def test_un_reintento_no_se_duplica_ni_se_vuelve_a_contestar():
@@ -83,11 +85,11 @@ def test_un_reintento_no_se_duplica_ni_se_vuelve_a_contestar():
         assert len(entrantes) == 1
 
 
-def test_un_envio_del_servidor_a_un_chat_web_no_sale_por_meta_ni_twilio(_base):
+def test_un_envio_del_servidor_a_un_chat_web_no_sale_por_meta_ni_twilio(salidas):
     c = _cliente()
     c.post("/crm/api/agente/entrante", json={"phone": CLIENTE, "text": "hola"})
     assert messaging.send_text(CLIENTE, "recordatorio") is None
-    assert _base == []
+    assert salidas == []
 
 
 def test_los_botones_salen_como_texto_numerado():

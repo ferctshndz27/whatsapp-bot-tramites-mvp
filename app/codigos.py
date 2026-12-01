@@ -211,7 +211,7 @@ def prellenar(requisitos: list[dict], detectados: dict[str, list[str]]) -> list[
     if len([t for t in tipos if t in TIPOS_CLAVE]) != 1:
         sueltos = []
     llenos = []
-    for requisito, tipo in zip(requisitos, tipos):
+    for requisito, tipo in zip(requisitos, tipos, strict=True):
         valores = (detectados.get(tipo) if tipo else None) or (
             sueltos if tipo in TIPOS_CLAVE else []
         )

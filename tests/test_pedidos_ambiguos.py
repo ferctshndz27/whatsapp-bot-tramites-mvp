@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from sqlmodel import Session, select
+from sqlmodel import select
 
 import app.conversation as conversation
 import app.db as db
@@ -100,7 +100,7 @@ def test_un_nombre_incompleto_no_lo_resuelve_el_modelo(monkeypatch):
     basica = _servicio("Alta médica básica")
     _ollama_responde(monkeypatch, {"service_id": basica.id, "category_id": None})
 
-    service, category, capa, _ = nlu.deduce_explained("alta medica")
+    service, _category, capa, _ = nlu.deduce_explained("alta medica")
 
     assert service is None, "el modelo eligió por el cliente"
     assert capa != "ollama"
@@ -136,7 +136,7 @@ def test_un_nombre_a_medias_no_lo_resuelve_el_modelo_ni_eligiendo_fuera_de_la_fa
     )
 
     _ollama_responde(monkeypatch, {"service_id": semanas.id, "category_id": None})
-    service, category, capa, _ = nlu.deduce_explained("necesito una constancia")
+    service, _category, capa, _ = nlu.deduce_explained("necesito una constancia")
 
     assert service is None, "el modelo cotizó semanas cotizadas por una constancia sin apellido"
     assert capa != "ollama"

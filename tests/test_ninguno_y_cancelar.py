@@ -11,13 +11,12 @@ import json
 import re
 
 import pytest
+from sqlmodel import func, select
 
 from app import db
-from app.catalog import catalog
 from app.config import settings
 from app.conversation import CONFIRM_BUTTONS, handle_incoming, presentation
 from app.models import Conversation, Ticket
-from sqlmodel import func, select
 
 PHONE = "5215540000010"
 
@@ -103,7 +102,7 @@ def _acta_y_curp(s):
 
 def test_la_lista_ofrece_ninguno_mas_y_cancelar_al_final(s):
     texto = _acta_y_curp(s)
-    actas = [m for m in re.findall(r"^(\d+)\. ", texto, re.MULTILINE)]
+    actas = re.findall(r"^(\d+)\. ", texto, re.MULTILINE)
     ninguno, cancelar = _renglon(texto, "ninguno"), _renglon(texto, "cancelar")
     assert int(ninguno) == len(actas) - 1 and int(cancelar) == len(actas), (actas, texto)
 

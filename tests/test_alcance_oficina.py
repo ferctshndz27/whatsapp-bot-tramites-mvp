@@ -19,10 +19,23 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
 import app.db as db
+from app import asignacion
 from app.auth import alcance
 from app.config import settings
 from app.main import app
-from app.models import ChatMember, ChatRoom, Cobro, Office, Ticket, TicketStatus, User
+from app.models import (
+    ChatMember,
+    ChatRoom,
+    Client,
+    ClientNote,
+    Cobro,
+    FollowUp,
+    Office,
+    Ticket,
+    TicketLabel,
+    TicketStatus,
+    User,
+)
 
 CLAVE = "clave-de-prueba"
 HASH = bcrypt.hashpw(CLAVE.encode(), bcrypt.gensalt(rounds=4)).decode()
@@ -545,10 +558,6 @@ def test_con_alguien_elegible_la_sala_si_se_crea(quien, con):
 # oficina propia SÍ surte efecto), porque un guardia que lo rechazara todo
 # pasaría en verde el candado y dejaría a Tlaxcala sin poder trabajar.
 
-from urllib.parse import unquote  # noqa: E402
-
-from app import asignacion  # noqa: E402
-from app.models import Client, ClientNote, FollowUp, TicketLabel  # noqa: E402
 
 TEL_1, TEL_2 = "525500000001", "525500000002"
 

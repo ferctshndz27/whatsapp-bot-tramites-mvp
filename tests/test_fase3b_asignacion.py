@@ -747,7 +747,7 @@ def misma_base(session, monkeypatch):
 
 
 def _atiende(username: str, *service_ids: str) -> None:
-    catalog.categories  # la semilla del catálogo se importa en el primer acceso
+    _ = catalog.categories  # la semilla del catálogo se importa en el primer acceso
     for sid in service_ids:
         assert catalog.fijar_atencion(sid, username, True) is None
 

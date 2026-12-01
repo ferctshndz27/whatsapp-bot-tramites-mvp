@@ -14,8 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, create_engine, func, select
 
-from app import autocobro, db, stripe_client
-from app import autocobro_terminos as terminos
+from app import autocobro, autocobro_terminos as terminos, db, stripe_client
 from app.autocobro import EstadoLiga
 from app.config import settings
 from app.main import app
@@ -141,13 +140,19 @@ def test_reenviar_invalida_la_liga_anterior():
         assert autocobro.liga_por_token(s, nueva)[0] is EstadoLiga.OK
 
 
-@pytest.mark.parametrize("cambio", [
-    {"monto_centavos": 0}, {"monto_total_centavos": None}, {"monto_total_centavos": 100},
-    {"dia_cobro": None}, {"dia_cobro": 29}, {"periodicidad": "anual"}, {"concepto": "  "}, {"estado": "cancelado"},
+@pytest.mark.parametrize(("cambio", "motivo"), [
+    ({"monto_centavos": 0}, "falta el monto por cargo"),
+    ({"monto_total_centavos": None}, "falta el monto total"),
+    ({"monto_total_centavos": 100}, "falta el monto total"),
+    ({"dia_cobro": None}, "el día de cobro debe estar entre 1 y 28"),
+    ({"dia_cobro": 29}, "el día de cobro debe estar entre 1 y 28"),
+    ({"periodicidad": "anual"}, "periodicidad no soportada"),
+    ({"concepto": "  "}, "falta el concepto"),
+    ({"estado": "cancelado"}, "el plan está «cancelado»"),
 ])
-def test_un_plan_incompleto_no_puede_llevar_liga(cambio):
+def test_un_plan_incompleto_no_puede_llevar_liga(cambio, motivo):
     plan_id = _plan(**cambio)
-    with db.get_session() as s, pytest.raises(ValueError):
+    with db.get_session() as s, pytest.raises(ValueError, match=motivo):
         autocobro.crear_liga(s, s.get(PlanCobro, plan_id), "ana")
 
 
@@ -161,21 +166,26 @@ def test_estados_de_la_liga():
 
         liga = s.exec(select(LigaAutocobro)).one()
         liga.expira_at = utcnow() - timedelta(seconds=1)
-        s.add(liga); s.commit()
+        s.add(liga)
+        s.commit()
         assert autocobro.liga_por_token(s, token)[0] is EstadoLiga.VENCIDA
 
         liga.expira_at = utcnow() + timedelta(hours=1)
         liga.intentos_abiertos = autocobro.MAX_APERTURAS + 1
-        s.add(liga); s.commit()
+        s.add(liga)
+        s.commit()
         assert autocobro.liga_por_token(s, token)[0] is EstadoLiga.DEMASIADAS
 
         liga.intentos_abiertos = 0
-        s.add(liga); s.get(PlanCobro, plan_id).estado = "cancelado"; s.commit()
+        s.add(liga)
+        s.get(PlanCobro, plan_id).estado = "cancelado"
+        s.commit()
         assert autocobro.liga_por_token(s, token)[0] is EstadoLiga.INACTIVA
 
         s.get(PlanCobro, plan_id).estado = "esperando_cliente"
         liga.usada_at = utcnow()
-        s.add(liga); s.commit()
+        s.add(liga)
+        s.commit()
         assert autocobro.liga_por_token(s, token)[0] is EstadoLiga.USADA
 
 
@@ -243,7 +253,7 @@ def test_sin_llave_publica_la_liga_avisa_503(web, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# preparar: customer + SetupIntent
+# preparar — customer y SetupIntent
 # ---------------------------------------------------------------------------
 
 
@@ -381,7 +391,8 @@ def test_si_el_plan_cambia_despues_de_mostrar_el_mandato_no_se_registra(web, str
     with db.get_session() as s:
         plan = s.get(PlanCobro, plan_id)
         plan.monto_total_centavos = 5_000_000  # el asesor lo subió a media captura
-        s.add(plan); s.commit()
+        s.add(plan)
+        s.commit()
     assert web.get(f"/autocobro/{token}/listo?setup_intent=seti_123").status_code == 409
     with db.get_session() as s:
         assert s.exec(select(ConsentimientoCobro)).all() == []
@@ -420,7 +431,8 @@ def test_el_formulario_no_pisa_la_ficha_de_un_cliente_existente(web, stripe):
     with db.get_session() as s:
         cli = s.get(Client, TEL)
         cli.name, cli.email = "Nombre en la ficha", "ficha@example.com"
-        s.add(cli); s.commit()
+        s.add(cli)
+        s.commit()
     _, token = _hasta_listo(web, stripe)
     web.get(f"/autocobro/{token}/listo?setup_intent=seti_123")
     with db.get_session() as s:

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from sqlmodel import Session, select
@@ -142,7 +142,7 @@ def _msg(phone: str, direction: Direction, body: str, hours_ago: float = 0) -> M
         phone=phone,
         direction=direction,
         body=body,
-        created_at=datetime.now(timezone.utc) - timedelta(hours=hours_ago),
+        created_at=datetime.now(UTC) - timedelta(hours=hours_ago),
     )
 
 
@@ -336,8 +336,8 @@ def test_composer_manda_el_adjunto_por_http_real(monkeypatch, tmp_path):
     fallo aquí significa que el asesor adjunta y el cliente no recibe nada."""
     import bcrypt
     from fastapi.testclient import TestClient
-    from sqlmodel import SQLModel, create_engine
     from sqlalchemy.pool import StaticPool
+    from sqlmodel import SQLModel, create_engine
 
     from app import media_store
     from app.config import settings

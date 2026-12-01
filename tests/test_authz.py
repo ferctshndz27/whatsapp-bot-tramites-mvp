@@ -25,9 +25,9 @@ función del router: así el path forma parte del contrato probado.
 import inspect
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Callable
 
 import bcrypt
 import pytest
@@ -44,8 +44,6 @@ from app.config import settings
 from app.db import get_session
 from app.main import app
 from app.models import (
-    Office,
-    OfficeCredential,
     AdminAudit,
     CatalogCategory,
     CatalogService,
@@ -57,6 +55,8 @@ from app.models import (
     LoginEvent,
     Message,
     NluEvent,
+    Office,
+    OfficeCredential,
     SynonymProposal,
     Ticket,
     TicketActivity,

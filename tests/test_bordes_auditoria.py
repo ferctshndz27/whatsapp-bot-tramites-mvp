@@ -28,7 +28,6 @@ from app.main import SECURITY_HEADERS, app
 from app.models import User
 from app.my import set_estado
 
-
 # ---------------------------------------------------------------------------
 # AUTHZ-5 — /my/estado vuelve solo a rutas del panel
 # ---------------------------------------------------------------------------

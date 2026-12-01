@@ -68,7 +68,7 @@ def _enviados(monkeypatch) -> list[str]:
 
 
 def test_analisis_y_escalado_son_los_folios_sin_catalogo():
-    assert SERVICIOS_SIN_CATALOGO == {"escalado", "analisis"}
+    assert {"escalado", "analisis"} == SERVICIOS_SIN_CATALOGO
 
 
 def test_el_estatus_lista_el_caso_con_su_nombre():

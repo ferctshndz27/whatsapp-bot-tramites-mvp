@@ -13,8 +13,9 @@ rollback por el health check, así que no hay caída permanente, pero el
 diagnóstico empieza de cero cada vez.
 """
 
-import app.main as main
 from fastapi.testclient import TestClient
+
+import app.main as main
 
 
 def test_el_arranque_se_ejecuta_al_levantar_la_app(monkeypatch):
@@ -52,7 +53,7 @@ def test_el_arranque_no_se_traga_sus_errores(monkeypatch):
         with TestClient(main.app):
             pass
     except RuntimeError as exc:
-        assert "no such table" in str(exc)
+        assert "no such table" in str(exc)  # noqa: PT017 — el else da el mensaje de negocio que pytest.raises no da
     else:
         raise AssertionError(
             "el arranque falló y la app quedó atendiendo igual: el rollback de "

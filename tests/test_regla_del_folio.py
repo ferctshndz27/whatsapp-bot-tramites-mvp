@@ -370,8 +370,8 @@ def test_es_algo_nuevo_con_revision_apagada_llama_al_handler_del_estado_previo(s
 
     replies = handle_incoming(s, PHONE, "nuevo")
 
-    estado, contexto = _estado(s)
-    assert estado not in {"aclarando_folio"}
+    estado, _contexto = _estado(s)
+    assert estado != "aclarando_folio"
     assert _ligados(s, folio.id) == []
     assert any("acta" in r.lower() for r in replies)
 

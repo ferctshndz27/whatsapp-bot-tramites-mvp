@@ -208,7 +208,7 @@ def _post_message(to_phone: str, data: dict) -> str | None:
             if status not in RETRYABLE_STATUS or intento == MAX_RETRIES:
                 # El cuerpo trae el código de Twilio (p.ej. 63016 = fuera de la
                 # ventana de 24 h); sin él no se puede diagnosticar.
-                logger.error(
+                logger.error(  # noqa: TRY400 — el diagnóstico es el cuerpo de la respuesta, no el traceback de httpx
                     "Fallo al enviar por Twilio a %s (status=%s): %s",
                     mask_phone(to_phone),
                     status,
@@ -217,7 +217,9 @@ def _post_message(to_phone: str, data: dict) -> str | None:
                 return None
         except httpx.RequestError as exc:
             if intento == MAX_RETRIES:
-                logger.error("Fallo de red de Twilio a %s: %s", mask_phone(to_phone), exc)
+                logger.error(  # noqa: TRY400 — fallo de red: el traceback de httpx no agrega nada al mensaje
+                    "Fallo de red de Twilio a %s: %s", mask_phone(to_phone), exc,
+                )
                 return None
         time.sleep(delay)
         delay *= 2
@@ -451,6 +453,6 @@ def descargar_media(ref: str, max_bytes: int) -> tuple[bytes, str] | None:
                     return None
                 partes.append(trozo)
         return b"".join(partes), mime
-    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
-        logger.error("Fallo al descargar media de Twilio: %s", exc)
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+        logger.exception("Fallo al descargar media de Twilio")
         return None

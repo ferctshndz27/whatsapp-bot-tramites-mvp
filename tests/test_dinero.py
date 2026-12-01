@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlmodel import Session
 
 import app.db as db
-from app.dinero import formato_monto, parse_monto
+from app.dinero import formato_monto, monto_editable, parse_monto
 from app.models import Cobro
 
 
@@ -30,7 +30,7 @@ def test_parse_monto_1999_no_1998():
 def test_parse_monto_rechaza_capturas_invalidas(texto):
     """Más de 2 decimales es error de captura, no algo que redondear; la
     notación científica y NaN/Infinity son Decimal válidos pero montos absurdos."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"^monto (inválido|con más de 2 decimales): "):
         parse_monto(texto)
 
 
@@ -57,3 +57,13 @@ def test_formato_monto():
     assert formato_monto(1000) == "$10.00 MXN"
     # Reembolsos: el signo no puede quedar pegado dentro del número.
     assert formato_monto(-990) == "-$9.90 MXN"
+
+
+@pytest.mark.parametrize("centavos", [1, 1001, 1999, 125050, 999_999_99])
+def test_el_monto_sugerido_vuelve_igual_al_guardarlo(centavos):
+    """El cobro nuevo prellena el <input> con monto_editable(cotizado) y, al guardar, ese texto
+    vuelve por parse_monto. Si la ida y vuelta no es exacta, el asesor que no toca el campo cobra
+    otro monto o el formulario le rechaza el que el sistema mismo sugirió («10.1» por 10.01).
+    Vivía en un `__main__` de app/dinero.py que ninguna corrida ejecutaba."""
+    texto = monto_editable(centavos)
+    assert parse_monto(texto) == centavos, f"{centavos} se prellenó como {texto!r}"

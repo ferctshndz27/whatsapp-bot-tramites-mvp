@@ -14,6 +14,7 @@ REPO = os.environ["CRM_QA_REPO"]
 sys.path.insert(0, REPO)
 os.chdir(REPO)
 
+# Los imports del repo van después de poner su raíz en sys.path: de ahí los E402.
 import bcrypt  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
@@ -126,7 +127,8 @@ with Session(db.engine) as s:
     s.add(Cobro(ticket_id=folio_ana.id, phone=ANA,
                 concepto=f"Acta de nacimiento (folio #{folio_ana.id})",
                 monto_centavos=15000, estado="pendiente", creado_por="colab1",
-                token_verificacion="qa-cobro-ana", url_pago="https://pagos.example/qa-ana"))
+                token_verificacion="qa-cobro-ana",  # noqa: S106 — token de un cobro de prueba, no una clave
+                url_pago="https://pagos.example/qa-ana"))
     # Datos para «Mi cartera» de CADA usuario de prueba (mis=lo que generó o el folio que tiene asignado):
     # sin esto solo colab1 veía algo y la vista parecía rota para los demás. Mezcla de estados y una
     # edad vieja para ver «toca insistir». Las dos oficinas, para comprobar que no se cruzan.
@@ -152,8 +154,8 @@ with Session(db.engine) as s:
 if os.environ.get("CRM_QA_MUCHOS") == "1":
     NOMBRES = ("Alejandra Montserrat Hernández-Villaseñor de la Cruz", "Bruno Salgado", "Citlali Ruiz", "Dante Orozco",
                "Estefanía Quintero", "Fabián Mora", "Gael Pineda", "Helena Cabrera", None, "Iván Ríos")
-    TEXTOS = ("Buenas tardes, quisiera saber si todavía puedo recoger mi acta certificada antes del viernes porque "
-              "viajo fuera de la ciudad y no regreso hasta después del puente largo, muchas gracias por su ayuda",
+    TEXTOS = (("Buenas tardes, quisiera saber si todavía puedo recoger mi acta certificada antes del viernes porque "
+              "viajo fuera de la ciudad y no regreso hasta después del puente largo, muchas gracias por su ayuda"),
               "Hola", "¿Cuánto cuesta?", "😀👍🙏", "Ya hice el pago, les mando el comprobante en un momento",
               "Necesito la apostilla de un documento de Tlaxcala y también una CURP certificada para mi hija")
     with Session(db.engine) as s:

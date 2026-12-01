@@ -20,12 +20,12 @@ SQLite: sostener el escritor 10 s tumba el panel con "database is locked".
 import csv
 import io
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Form, Request
-from fastapi.responses import RedirectResponse, Response, StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from sqlalchemy import func, nulls_last, or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
@@ -36,18 +36,18 @@ from app.auth import alcance, is_admin
 from app.config import settings
 from app.credenciales import credencial
 from app.db import get_session
-from app.utils import celda_csv, mask_phone, ruta_interna
-from app.dinero import MONTO_MIN_CENTAVOS, OXXO_MAX_CENTAVOS, formato_monto, parse_monto
+from app.dinero import MONTO_MIN_CENTAVOS, OXXO_MAX_CENTAVOS, parse_monto
 from app.models import (
+    OFICINA_TLAXCALA_ID,
     Cobro,
     Direction,
     IntentoCobro,
     Message,
-    OFICINA_TLAXCALA_ID,
     Ticket,
     utcnow,
 )
 from app.templating import templates
+from app.utils import celda_csv, mask_phone, ruta_interna
 
 logger = logging.getLogger(__name__)
 
@@ -715,8 +715,8 @@ def _resumen(filas):
     """
     totales: dict[str, dict[str, int]] = {}
     total_n = en_la_calle = recuperado = confirmado_sin_stripe = 0
-    for estado, confirmado, n, pedido, recibido, neto in filas:
-        pedido, recibido, neto = int(pedido or 0), int(recibido or 0), int(neto or 0)
+    for estado, confirmado, n, *montos in filas:
+        pedido, recibido, neto = (int(x or 0) for x in montos)
         total_n += n
         # PEDIDO y RECIBIDO son cosas distintas y el diseño (§6) prohíbe
         # confundirlas: un SPEI parcial escribe monto_pagado dejando el estado
@@ -980,7 +980,7 @@ def export_cobros(request: Request):
                     c.created_at, c.pagado_at or "",
                 ]
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
     # Montos como ENTEROS CRUDOS y la moneda en su propia columna: un
     # "$1,234.56 MXN" entra a Excel es-MX como texto y SUMA() devuelve 0.
     return _csv_stream(
@@ -1039,7 +1039,7 @@ def export_conciliacion(request: Request):
                     "" if c.livemode is None else int(c.livemode),
                 ]
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
     return _csv_stream(
         f"conciliacion-{stamp}.csv",
         ["id", "folio", "estado", "pagado", "telefono", "cliente", "concepto",

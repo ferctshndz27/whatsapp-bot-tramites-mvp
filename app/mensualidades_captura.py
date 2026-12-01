@@ -117,10 +117,13 @@ def generar(session: Session, cuenta: CuentaCobranza, hoy: date) -> int:
                 )
             )
             creadas += 1
-        elif m.pagado_at is None and m.vence_el >= hoy:
-            if (m.importe_centavos, m.vence_el) != (cuenta.importe_centavos, vence):
-                m.importe_centavos, m.vence_el = cuenta.importe_centavos, vence
-                session.add(m)
+        elif (
+            m.pagado_at is None
+            and m.vence_el >= hoy
+            and (m.importe_centavos, m.vence_el) != (cuenta.importe_centavos, vence)
+        ):
+            m.importe_centavos, m.vence_el = cuenta.importe_centavos, vence
+            session.add(m)
     for periodo, m in existentes.items():
         if periodo not in deben and m.pagado_at is None and m.vence_el >= hoy:
             m.habilitado = False

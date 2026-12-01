@@ -30,7 +30,7 @@ NAVEGADORES = ["chrome", "firefox"]
 
 
 def _construir(*args, salida):
-    return subprocess.run(
+    return subprocess.run(  # noqa: PLW1510 — quien llama juzga el returncode
         [sys.executable, str(CONSTRUIR), *args, "--salida", str(salida)],
         capture_output=True,
         text=True,
@@ -239,10 +239,10 @@ def test_sin_csp_en_el_servidor_no_hay_paquete(construir, tmp_path):
     """Si un refactor mueve la CSP de app/main.py, construir.py no puede inventarse una: se detiene."""
     falso = tmp_path / "main.py"
     falso.write_text('SECURITY_HEADERS = {"X-Frame-Options": "SAMEORIGIN"}\n', encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="ya no trae Content-Security-Policy"):
         construir.csp_del_servidor(falso)
     falso.write_text("OTRA_COSA = 1\n", encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="no encontré SECURITY_HEADERS"):
         construir.csp_del_servidor(falso)
 
 

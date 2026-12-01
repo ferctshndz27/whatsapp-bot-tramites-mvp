@@ -107,22 +107,3 @@ def celda_csv(valor):
         return valor
     s = str(valor)
     return "'" + s if s[:1] in _INICIO_FORMULA else valor
-
-
-if __name__ == "__main__":  # pragma: no cover
-    # Check mínimo: las cinco formas en que el mismo humano puede llegar.
-    _canonico = "525500000000"
-    for _entrada in (
-        "whatsapp:+5215500000000",
-        "+52 155 0000 0000",
-        "5215500000000",
-        "525500000000",
-        "5500000000",
-    ):
-        assert normalize_phone(_entrada) == _canonico, (_entrada, normalize_phone(_entrada))
-    assert normalize_phone("") == ""
-    assert normalize_phone(None) == ""
-    assert normalize_phone("sin dígitos") == ""
-    # Lada ajena: se respetan los dígitos, no se inventan reglas.
-    assert normalize_phone("+1 415 555 0100") == "14155550100"
-    print("ok")

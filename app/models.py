@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from enum import Enum
 
 from sqlalchemy import text
@@ -6,7 +6,7 @@ from sqlmodel import Field, SQLModel
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Direction(str, Enum):
@@ -482,8 +482,7 @@ class TicketActivity(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     ticket_id: int = Field(index=True)
     username: str = Field(index=True)
-    # Acciones: "tomado", "soltado", "cerrado", "estado:<valor>",
-    # "reasignado:<destino>", "nota"
+    # Acciones: "tomado", "soltado", "cerrado", "estado:<valor>", "reasignado:<destino>" y "nota".
     action: str
     created_at: datetime = Field(default_factory=utcnow, index=True)
     habilitado: bool = True
@@ -495,9 +494,8 @@ class AdminAudit(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     admin: str = Field(index=True)
-    # Acciones: "usuario:creado", "usuario:password", "usuario:rol",
-    # "usuario:toggle", "invitacion:toggle", "ticket:toggle",
-    # "cliente:toggle", "espejo:sync", "catalogo:<detalle>"
+    # Acciones: "usuario:creado", "usuario:password", "usuario:rol", "usuario:toggle",
+    # también "invitacion:toggle", "ticket:toggle", "cliente:toggle", "espejo:sync" y "catalogo:<detalle>".
     action: str
     target: str | None = None
     created_at: datetime = Field(default_factory=utcnow, index=True)

@@ -89,7 +89,7 @@ def _metricas_por_capa(session: Session, office_id: int | None = None) -> dict[s
         .where(NluEvent.habilitado == True)  # noqa: E712
         .group_by(NluEvent.capa)
     ).all()
-    return {capa: n for capa, n in filas}
+    return dict(filas)
 
 
 def _folios_repartidos(session: Session) -> int:

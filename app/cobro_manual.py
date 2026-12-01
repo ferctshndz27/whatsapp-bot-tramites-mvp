@@ -30,8 +30,8 @@ from app import cartera, cobranza
 from app.audit import log_admin
 from app.auth import alcance, is_admin
 from app.cobranza_panel import (
-    MSI_PLAZOS_VALIDOS,
     METODOS_VALIDOS,
+    MSI_PLAZOS_VALIDOS,
     _cargar_para_accion,
     _modo_real,
     emitir_cobro,

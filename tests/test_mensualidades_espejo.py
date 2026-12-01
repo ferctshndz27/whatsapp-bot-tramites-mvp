@@ -21,8 +21,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect as sa_inspect
-from sqlalchemy import text
+from sqlalchemy import inspect as sa_inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine
@@ -207,7 +206,7 @@ def _engine_con_esquema_f1(filas: int):
     with e.begin() as c:
         c.execute(text("CREATE TABLE mensualidad (id INTEGER PRIMARY KEY, cliente_id INTEGER NOT NULL)"))
         c.execute(text("CREATE TABLE mensualidadasesor (id INTEGER PRIMARY KEY, cliente_id INTEGER NOT NULL)"))
-        for i in range(filas):
+        for _ in range(filas):
             c.execute(text("INSERT INTO mensualidad (cliente_id) VALUES (1)"))
     return e
 

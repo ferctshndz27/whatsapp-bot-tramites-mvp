@@ -95,14 +95,16 @@ def _send(to_phone: str, payload: dict) -> str | None:
             if status not in RETRYABLE_STATUS or attempt == MAX_RETRIES:
                 # El cuerpo trae el código de error de Meta (p.ej. 131047 =
                 # fuera de la ventana de 24h) — sin él no se puede diagnosticar.
-                logger.error(
+                logger.error(  # noqa: TRY400 — el diagnóstico es el cuerpo de la respuesta, no el traceback de httpx
                     "Fallo al enviar WhatsApp a %s (status=%s): %s",
                     mask_phone(to_phone), status, exc.response.text[:500],
                 )
                 return None
         except httpx.RequestError as exc:
             if attempt == MAX_RETRIES:
-                logger.error("Fallo de red al enviar WhatsApp a %s: %s", mask_phone(to_phone), exc)
+                logger.error(  # noqa: TRY400 — fallo de red: el traceback de httpx no agrega nada al mensaje
+                    "Fallo de red al enviar WhatsApp a %s: %s", mask_phone(to_phone), exc,
+                )
                 return None
         time.sleep(delay)
         delay *= 2
@@ -245,8 +247,8 @@ def subir_media(data: bytes, mime_type: str, filename: str | None = None) -> str
         )
         upload.raise_for_status()
         return upload.json()["id"]
-    except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
-        logger.error("Fallo al subir media a Meta: %s", exc)
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
+        logger.exception("Fallo al subir media a Meta")
         return None
 
 
@@ -288,8 +290,8 @@ def descargar_media(media_id: str, max_bytes: int) -> tuple[bytes, str] | None:
                     return None
                 partes.append(trozo)
         return b"".join(partes), (datos.get("mime_type") or "")
-    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
-        logger.error("Fallo al descargar media de Meta: %s", exc)
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+        logger.exception("Fallo al descargar media de Meta")
         return None
 
 
@@ -330,5 +332,7 @@ def send_media(
         logger.info("Media %s enviado a %s", kind, mask_phone(to_phone))
         return _wamid(response), media_id
     except httpx.HTTPError as exc:
-        logger.error("Fallo al enviar media a %s: %s", mask_phone(to_phone), exc)
+        logger.error(  # noqa: TRY400 — error HTTP de Meta: el traceback de httpx no agrega nada
+            "Fallo al enviar media a %s: %s", mask_phone(to_phone), exc,
+        )
         return None, media_id

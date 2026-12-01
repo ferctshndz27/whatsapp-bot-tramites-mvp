@@ -32,19 +32,19 @@ _AGENTE = re.compile(r"\b(docker|dockerfile)\s*\{([^{}]*)\}")
 def _instrucciones(dockerfile: Path) -> list[str]:
     """Las instrucciones, sin comentarios, con las líneas continuadas unidas y el espacio normalizado."""
     lineas = dockerfile.read_text(encoding="utf-8").splitlines()
-    texto = "\n".join(l for l in lineas if not l.lstrip().startswith("#")).replace("\\\n", " ")
-    return [" ".join(l.split()) for l in texto.splitlines() if l.strip()]
+    texto = "\n".join(linea for linea in lineas if not linea.lstrip().startswith("#")).replace("\\\n", " ")
+    return [" ".join(linea.split()) for linea in texto.splitlines() if linea.strip()]
 
 
 def _jenkinsfile_sin_comentarios() -> str:
     """Las reglas viven en los comentarios («Sin --privileged…»): no deben contar como uso."""
     lineas = JENKINSFILE.read_text(encoding="utf-8").splitlines()
-    return "\n".join(re.sub(r"\s+//.*$", "", l) for l in lineas if not l.lstrip().startswith("//"))
+    return "\n".join(re.sub(r"\s+//.*$", "", linea) for linea in lineas if not linea.lstrip().startswith("//"))
 
 
 def test_la_imagen_de_ci_empieza_como_la_de_produccion():
     prod, ci = _instrucciones(DOCKERFILE), _instrucciones(DOCKERFILE_CI)
-    fin = next(i for i, l in enumerate(prod) if l.startswith("RUN pip install"))
+    fin = next(i for i, instruccion in enumerate(prod) if instruccion.startswith("RUN pip install"))
     prefijo = prod[: fin + 1]
     inicio = ci[: len(prefijo)]
     inicio[0] = re.sub(r"\s+AS\s+\S+$", "", inicio[0], flags=re.I)
@@ -83,7 +83,7 @@ def test_los_agentes_del_jenkinsfile_llevan_tope_y_ningun_permiso_de_mas():
 
 def test_los_scripts_que_orquesta_el_jenkinsfile_existen_y_son_ejecutables():
     citados = set(re.findall(r"\bci/[\w.-]+\.sh\b", JENKINSFILE.read_text(encoding="utf-8")))
-    assert {"ci/shellcheck.sh", "ci/pytest.sh", "ci/imagen.sh", "ci/navegador.sh"} <= citados
+    assert {"ci/shellcheck.sh", "ci/ruff.sh", "ci/pytest.sh", "ci/imagen.sh", "ci/navegador.sh"} <= citados
     for script in sorted(citados):
         ruta = RAIZ / script
         assert ruta.is_file() and os.access(ruta, os.X_OK), (
@@ -118,12 +118,12 @@ def clon(tmp_path):
 
 def _instalar(clon, cwd=None):
     return subprocess.run(["bash", str(INSTALADOR), str(clon["ctl"])], cwd=cwd or clon["repo"],
-                          env=clon["env"], capture_output=True, text=True)
+                          env=clon["env"], check=False, capture_output=True, text=True)
 
 
 def _commit(clon, cwd=None):
     return subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "otro"], cwd=cwd or clon["repo"],
-                          env=clon["env"], capture_output=True, text=True)
+                          env=clon["env"], check=False, capture_output=True, text=True)
 
 
 def _llamadas(clon, segundos=10.0) -> str:

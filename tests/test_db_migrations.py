@@ -34,7 +34,7 @@ import app.db as db
 # compara SQLModel.metadata contra la base, así que necesita los modelos
 # registrados aunque corra solo. Quién los registra en el cron es justo lo que
 # vigila test_importar_solo_app_db_registra_todos_los_modelos_en_el_metadata.
-from app import models  # noqa: F401  isort:skip
+from app import models
 
 # Formato CRUDO de Meta: es el que tienen las filas anteriores a la
 # normalización — justo el escenario que este archivo simula.
@@ -153,8 +153,8 @@ _DATOS_DE_LANZAMIENTO = (
         (PHONE, "Ana Ruiz", "2025-01-05 10:00:00"),
     ),
     (
-        "INSERT INTO conversation (phone, state, context_json, failed_attempts, updated_at) "
-        "VALUES (?, ?, ?, ?, ?)",
+        ("INSERT INTO conversation (phone, state, context_json, failed_attempts, updated_at) "
+        "VALUES (?, ?, ?, ?, ?)"),
         (PHONE, "menu_servicio", '{"categoria": "actas"}', 1, "2025-01-05 10:00:00"),
     ),
     (
@@ -162,9 +162,9 @@ _DATOS_DE_LANZAMIENTO = (
         (1, PHONE, "in", "quiero mi acta de nacimiento", "2025-01-05 10:00:01"),
     ),
     (
-        "INSERT INTO ticket (id, phone, client_name, category, service_id, service_name, "
+        ("INSERT INTO ticket (id, phone, client_name, category, service_id, service_name, "
         "price_info, status, escalado, notes, assigned_to, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
         (
             1,
             PHONE,
@@ -182,8 +182,8 @@ _DATOS_DE_LANZAMIENTO = (
         ),
     ),
     (
-        "INSERT INTO ticketactivity (id, ticket_id, username, action, created_at) "
-        "VALUES (?, ?, ?, ?, ?)",
+        ("INSERT INTO ticketactivity (id, ticket_id, username, action, created_at) "
+        "VALUES (?, ?, ?, ?, ?)"),
         (1, 1, "asesora", "tomado", "2025-01-05 10:00:03"),
     ),
     (
@@ -195,8 +195,8 @@ _DATOS_DE_LANZAMIENTO = (
         (1, "asesora", "hash-viejo"),
     ),
     (
-        "INSERT INTO invitation (id, token, phone, created_by, created_at, used_at, used_by) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("INSERT INTO invitation (id, token, phone, created_by, created_at, used_at, used_by) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)"),
         (1, "token-viejo", None, "asesora", "2025-01-05 10:00:05", None, None),
     ),
 )
@@ -661,7 +661,7 @@ _DICTS_DE_MIGRACION = {
     "teammessage": db._TEAMMESSAGE_COLUMNS_ADDED_AFTER_LAUNCH,
     "user": db._USER_COLUMNS_ADDED_AFTER_LAUNCH,
     "ticket": db._TICKET_COLUMNS_ADDED_AFTER_LAUNCH,
-    **{tabla: db._HABILITADO_COLUMN for tabla in db._TABLES_NEEDING_HABILITADO},
+    **dict.fromkeys(db._TABLES_NEEDING_HABILITADO, db._HABILITADO_COLUMN),
     # Va DESPUÉS del spread de habilitado: conversation aparece en los dos y el
     # último gana. Se fusionan para no perder de vista ninguno de los dos dicts
     # que init_db() le aplica a esta tabla.
@@ -856,14 +856,13 @@ def test_el_indice_unico_de_wamid_se_crea_tambien_sobre_una_tabla_vieja(bd_migra
             "VALUES (?, 'in', 'hola', '2025-02-01 09:00:00', 'wamid.DUP', 1)",
             (PHONE,),
         )
-    with pytest.raises(IntegrityError):
-        with bd_migrada.begin() as conn:
-            conn.exec_driver_sql(
-                "INSERT INTO message (phone, direction, body, created_at, wa_message_id, "
-                "habilitado) VALUES (?, 'in', 'hola otra vez', '2025-02-01 09:00:01', "
-                "'wamid.DUP', 1)",
-                (PHONE,),
-            )
+    with pytest.raises(IntegrityError), bd_migrada.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO message (phone, direction, body, created_at, wa_message_id, "
+            "habilitado) VALUES (?, 'in', 'hola otra vez', '2025-02-01 09:00:01', "
+            "'wamid.DUP', 1)",
+            (PHONE,),
+        )
 
 
 def test_varios_mensajes_pueden_quedar_sin_wamid(bd_migrada):
@@ -1051,8 +1050,8 @@ _OFFICE_DEL_PR1 = (
     """,
     "CREATE UNIQUE INDEX ix_office_nombre ON office (nombre)",
     "CREATE UNIQUE INDEX ix_office_slug ON office (slug)",
-    "INSERT INTO office VALUES (1, 'Tlaxcala', 'tlaxcala', 'Tlaxcala', "
-    "'America/Mexico_City', 1, '2026-09-07 17:17:34')",
+    ("INSERT INTO office VALUES (1, 'Tlaxcala', 'tlaxcala', 'Tlaxcala', "
+    "'America/Mexico_City', 1, '2026-09-07 17:17:34')"),
 )
 
 
@@ -1116,7 +1115,7 @@ def test_importar_solo_app_db_registra_todos_los_modelos_en_el_metadata(tmp_path
         "print(','.join(sorted(SQLModel.metadata.tables)))"
     )
     entorno = {**os.environ, "DB_PATH": str(tmp_path / "no-se-debe-crear.db")}
-    proceso = subprocess.run(
+    proceso = subprocess.run(  # noqa: PLW1510 — se juzga por su returncode y su salida
         [sys.executable, "-c", codigo],
         cwd=_RAIZ,
         capture_output=True,

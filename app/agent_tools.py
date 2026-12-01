@@ -201,7 +201,7 @@ def responder(session: Session, phone: str, text: str) -> str | None:
         if settings.ollama_url:
             return _loop_ollama(session, phone, recortado)
         return _loop_anthropic(session, phone, recortado)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — el nodo agéntico es opcional: si falla, contesta el flujo determinista
         logger.warning("Nodo agéntico falló, sigue el flujo normal: %s", exc)
         return None
 
@@ -328,7 +328,7 @@ def _registrar_uso(session: Session, phone: str, texto: str, name: str, es_error
             phone=phone, text=enmascarar(texto)[:200],
             capa="tool_error" if es_error else "tool", service_id=name[:60],
         ))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 — la telemetría jamás tumba la respuesta al cliente
         logger.warning("No se pudo registrar el uso de %s: %s", name, exc)
 
 
@@ -356,7 +356,7 @@ def _ejecutar_sin_registro(session: Session, phone: str, name: str, args: dict) 
             return _status_reply(session, phone), False
         return f"Herramienta '{name}' desconocida.", True
     except Exception as exc:
-        logger.warning("Herramienta %s falló: %s", name, exc)
+        logger.warning("Herramienta %s falló: %s", name, exc, exc_info=True)
         return "La herramienta falló, no uses su resultado.", True
 
 
@@ -366,9 +366,9 @@ def _cotizar_servicio(service_id: str) -> tuple[str, bool]:
         return f"No existe el servicio '{service_id}' en el catálogo.", True
     # price_info TEXTUAL del catálogo: el modelo lo transporta, no lo fija.
     return (
-        f"«{service.name}» — precio de lista: {service.price_info}. "
+        (f"«{service.name}» — precio de lista: {service.price_info}. "
         f"Requisitos: {requisitos_texto(service)}. "
-        "El precio es de catálogo; el total final lo confirma un asesor.",
+        "El precio es de catálogo; el total final lo confirma un asesor."),
         False,
     )
 

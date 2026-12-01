@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -224,7 +224,7 @@ def _wa_message(**kw) -> Message:
         phone="5215500004444",
         direction=Direction.IN,
         body="hola",
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
     base.update(kw)
     return Message(**base)
@@ -308,7 +308,7 @@ def test_wa_message_soft_delete_synced(mirror):
 
 def test_team_message_soft_delete_synced(mirror):
     archive.archive_team_message(
-        TeamMessage(id=9, author="ana", body="oculto luego", created_at=datetime.now(timezone.utc))
+        TeamMessage(id=9, author="ana", body="oculto luego", created_at=datetime.now(UTC))
     )
 
     archive.sync_team_message(
@@ -324,7 +324,7 @@ def test_team_message_soft_delete_synced(mirror):
 
 def test_team_message_archived_with_linked_user(mirror):
     archive.archive_team_message(
-        TeamMessage(id=3, author="ana", body="hola equipo", created_at=datetime.now(timezone.utc))
+        TeamMessage(id=3, author="ana", body="hola equipo", created_at=datetime.now(UTC))
     )
 
     with mirror.connect() as conn:
@@ -387,13 +387,13 @@ def test_user_upsert_updates_admin_flag(mirror):
 
 def test_invitation_archived_and_marked_used(mirror):
     archive.archive_invitation(
-        Invitation(id=1, token="tok1", created_by="ana", created_at=datetime.now(timezone.utc))
+        Invitation(id=1, token="tok1", created_by="ana", created_at=datetime.now(UTC))
     )
     archive.archive_invitation(
         Invitation(
             id=1, token="tok1", created_by="ana",
-            created_at=datetime.now(timezone.utc),
-            used_at=datetime.now(timezone.utc), used_by="carlos",
+            created_at=datetime.now(UTC),
+            used_at=datetime.now(UTC), used_by="carlos",
         )
     )
 
@@ -410,7 +410,7 @@ def test_ticket_archived_and_status_updated(mirror):
         base = dict(
             id=5, phone="521550000", category="Servicios básicos", service_id="curp",
             service_name="CURP", price_info="$80", status=TicketStatus.NUEVO,
-            created_at=datetime.now(timezone.utc), updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC), updated_at=datetime.now(UTC),
         )
         base.update(kw)
         return Ticket(**base)
@@ -429,7 +429,7 @@ def test_ticket_archived_and_status_updated(mirror):
 def test_activity_archived(mirror):
     archive.archive_activity(
         TicketActivity(id=1, ticket_id=5, username="ana", action="cerrado",
-                       created_at=datetime.now(timezone.utc))
+                       created_at=datetime.now(UTC))
     )
 
     with mirror.connect() as conn:
@@ -444,7 +444,7 @@ def test_admin_audit_archived(mirror):
 
     archive.archive_admin_audit(
         AdminAudit(id=1, admin="jefa", action="usuario:deshabilitado", target="colab",
-                   created_at=datetime.now(timezone.utc))
+                   created_at=datetime.now(UTC))
     )
 
     with mirror.connect() as conn:
@@ -459,11 +459,11 @@ def test_conversation_archived_by_phone(mirror):
 
     archive.archive_conversation(
         Conversation(phone="521999", state="menu_categoria", context_json="{}",
-                     failed_attempts=1, updated_at=datetime.now(timezone.utc))
+                     failed_attempts=1, updated_at=datetime.now(UTC))
     )
     archive.archive_conversation(
         Conversation(phone="521999", state="escalado", context_json="{}",
-                     failed_attempts=0, updated_at=datetime.now(timezone.utc))
+                     failed_attempts=0, updated_at=datetime.now(UTC))
     )
 
     with mirror.connect() as conn:
@@ -513,8 +513,8 @@ def test_cobro_archived_and_upsert_rewrites(mirror):
             monto_centavos=125000, estado="borrador",
             llave_cobro_vivo="5215500001111:svc:curp",
             token_verificacion="tok-sintetico", creado_por="ana",
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
         base.update(kw)
         return Cobro(**base)
@@ -540,7 +540,7 @@ def test_evento_pasarela_payload_recortado_a_32kb(mirror):
     archive.archive_evento_pasarela(
         EventoPasarela(
             id=1, stripe_event_id="evt_grande", tipo="checkout.session.completed",
-            stripe_created=100, recibido_at=datetime.now(timezone.utc),
+            stripe_created=100, recibido_at=datetime.now(UTC),
             payload_json="x" * 40_000,
         )
     )
@@ -692,7 +692,7 @@ def test_backfill_repara_los_mensajes_que_la_caida_de_mssql_se_trago(mirror, ses
     session.add(
         TeamMessage(
             id=42, author="ana", body="también perdido",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
     )
     session.commit()
@@ -733,7 +733,7 @@ def test_office_id_viaja_al_espejo_por_insert_literal(mirror):
     # archive_team_message es la única de las 15 que no pasa por _upsert.
     archive.archive_team_message(
         TeamMessage(id=9, author="bob", body="x", office_id=2,
-                    created_at=datetime.now(timezone.utc))
+                    created_at=datetime.now(UTC))
     )
     with mirror.connect() as conn:
         assert conn.execute(text("SELECT office_id FROM team_messages WHERE source_id = 9")).scalar() == 2
@@ -748,8 +748,8 @@ def test_office_id_viaja_en_la_copia_diferida_de_cobro(mirror):
     cobro = Cobro(id=1, phone="5215500001111", service_id="svc", concepto="CURP",
                   moneda="mxn", monto_centavos=125000, estado="borrador",
                   llave_cobro_vivo="5215500001111:svc:curp", token_verificacion="tok",
-                  creado_por="ana", created_at=datetime.now(timezone.utc),
-                  updated_at=datetime.now(timezone.utc), office_id=2)
+                  creado_por="ana", created_at=datetime.now(UTC),
+                  updated_at=datetime.now(UTC), office_id=2)
     archive.archive_cobro(archive._instantanea(cobro))
     with mirror.connect() as conn:
         assert conn.execute(text("SELECT office_id FROM cobros WHERE source_id = 1")).scalar() == 2

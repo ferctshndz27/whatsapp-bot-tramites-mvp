@@ -1,5 +1,6 @@
 # Imagen de los agentes de CI del Jenkins local (ver Jenkinsfile). Dos etapas:
-#   pytest     Python y dependencias de producción, más git (tests/test_deploy_rollback.py y otros lo usan).
+#   pytest     Python y dependencias de producción, más git (tests/test_deploy_rollback.py y otros lo usan)
+#              y las de desarrollo (requirements-dev.txt: pytest y ruff, que la imagen de producción no lleva).
 #   navegador  pytest + Node 22 + Chromium + Firefox ESR y geckodriver, para los jueces de navegador
 #              (ci/navegador.sh: el del CRM y los de la extensión ext-cse en Chrome y en Firefox).
 #
@@ -17,6 +18,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git \
  && rm -rf /var/lib/apt/lists/*
+# Después de la capa de producción, para no romper la que comparte con el Dockerfile.
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir -r requirements-dev.txt
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 FROM pytest AS navegador

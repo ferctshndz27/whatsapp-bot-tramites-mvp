@@ -37,13 +37,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
+import app.crm as crm
 import app.db as db
 from app import eventos, tablero
 from app.config import settings
 from app.inbox import QUICK_REPLIES
 from app.main import app
-import app.crm as crm
-from app.replies import MAX_REPLIES, MAX_TEXTO, MAX_TITULO
 from app.models import (
     ETAPAS_CRM_DEFAULT,
     Client,
@@ -65,6 +64,7 @@ from app.models import (
     User,
     utcnow,
 )
+from app.replies import MAX_REPLIES, MAX_TEXTO, MAX_TITULO
 
 CLAVE = "clave-de-prueba"
 HASH = bcrypt.hashpw(CLAVE.encode(), bcrypt.gensalt(rounds=4)).decode()
@@ -439,7 +439,7 @@ def test_la_ayuda_del_folio_manual_dice_los_pasos_del_agente_en_orden(monkeypatc
         "lo que reenviaste queda en el chat del cliente, aquí en el CRM",
     )
     assert len(pasos) == len(debe_decir), pasos
-    for paso, frase in zip(pasos, debe_decir):
+    for paso, frase in zip(pasos, debe_decir, strict=True):
         assert frase in paso, (frase, paso)
     assert "escribe «cancelar» en cualquier momento" in texto
     # Encendida y con celular, ningún aviso; sí la advertencia de que todo lo que mande cuenta.
@@ -696,7 +696,7 @@ def test_cualquiera_administra_las_etapas_de_su_tablero_sin_tocar_las_de_nadie(q
     assert r.status_code == 201, r.text
     nueva = r.json()["id"]
     assert c.put(f"/crm/api/etapas/{ids[0]}", json={"nombre": "Prospecto", "color": "#3949AB"}).status_code == 200
-    assert c.put("/crm/api/etapas", json={"orden": [nueva] + ids}).status_code == 200
+    assert c.put("/crm/api/etapas", json={"orden": [nueva, *ids]}).status_code == 200
     assert c.delete(f"/crm/api/etapas/{ids[3]}").status_code == 200
     propias = _tablero(quien)["etapas"]
     assert [e["nombre"] for e in propias] == ["Por cobrar", "Prospecto", "En Negociación", "Seguimiento"]
@@ -718,7 +718,7 @@ def test_nadie_toca_las_etapas_de_otro_ni_siquiera_el_admin_global():
         assert r.status_code == 404 and r.json() == {"error": "La etapa no existe"}, quien
         assert c.delete(f"/crm/api/etapas/{ids[1]}").status_code == 404, quien
         assert c.put("/crm/api/etapas", json={"orden": ids}).status_code == 400, quien
-        assert c.put("/crm/api/etapas", json={"orden": propios[:-1] + [ids[0]]}).status_code == 400, quien
+        assert c.put("/crm/api/etapas", json={"orden": [*propios[:-1], ids[0]]}).status_code == 400, quien
     # jefe1 ve a Ana (es de su oficina), pero no puede dejarla en una columna de colab1.
     assert _sesion("jefe1").put(f"/crm/api/contactos/{ANA}/etapa", json={"etapa_id": ids[2]}).status_code == 400
     assert _tablero("colab1")["etapas"] == de_colab
@@ -849,7 +849,7 @@ def test_reordenar_las_etapas_de_mi_tablero():
     assert {x["phone"]: x["etapa_id"] for x in despues["contactos"]} == antes, "reordenar movió clientes"
     for malo in (
         {"orden": nuevo[:-1]},
-        {"orden": nuevo + [nuevo[0]]},
+        {"orden": [*nuevo, nuevo[0]]},
         {"orden": [str(i) for i in nuevo]},
         {"orden": "1,2,3,4"},
         {},
@@ -1525,7 +1525,7 @@ def _stream_de_avisos(cliente: TestClient, disparar, segundos: float = 5.0,
         finally:
             tarea.cancel()
             await asyncio.sleep(0)  # deja correr el `finally` del generador
-        return [l.removeprefix("event: ") for l in crudo.splitlines() if l.startswith("event: ")]
+        return [linea.removeprefix("event: ") for linea in crudo.splitlines() if linea.startswith("event: ")]
 
     return asyncio.run(principal())
 

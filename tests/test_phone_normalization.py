@@ -219,8 +219,8 @@ def test_si_ya_existen_las_dos_formas_queda_un_solo_cliente(tmp_path, monkeypatc
                 (CANONICO, "Ana R.", "2025-02-01 09:00:00"),
             ),
             (
-                "INSERT INTO message (phone, direction, body, created_at, habilitado)"
-                " VALUES (?,'IN','segundo mensaje','2025-02-01 09:00:01',1)",
+                ("INSERT INTO message (phone, direction, body, created_at, habilitado)"
+                " VALUES (?,'IN','segundo mensaje','2025-02-01 09:00:01',1)"),
                 (CANONICO,),
             ),
         ),

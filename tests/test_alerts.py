@@ -9,7 +9,7 @@ import app.alerts as alerts
 import app.db as db
 import app.synonym_miner as miner
 import app.system as system
-from app.models import Alert, NluEvent, SynonymProposal, User, utcnow
+from app.models import Alert, NluEvent, SynonymProposal, User
 
 
 def _healthy_infra(monkeypatch):

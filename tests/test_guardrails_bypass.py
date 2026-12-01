@@ -74,7 +74,7 @@ def test_una_respuesta_informativa_legitima_sigue_pasando(respuesta):
 # ---------------------------------------------------------------------------
 
 COTIZAR = ["Acta de nacimiento: $150"]
-TOOLS = COTIZAR + ["CURP (18 caracteres) — requisito", "Folio #1200 en revisión"]
+TOOLS = [*COTIZAR, "CURP (18 caracteres) — requisito", "Folio #1200 en revisión"]
 
 
 @pytest.mark.parametrize(

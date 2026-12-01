@@ -71,12 +71,12 @@ def _convertir(perilla: Perilla, raw: str):
         return limpio
 
     valor = int(raw) if perilla.tipo == "entero" else float(raw)
-    if perilla.minimo is not None and perilla.maximo is not None:
-        if not perilla.minimo <= valor <= perilla.maximo:
-            raise ValueError(
-                f"{perilla.etiqueta}: va de {_cota(perilla.minimo)} a "
-                f"{_cota(perilla.maximo)}{perilla.unidad}"
-            )
+    acotada = perilla.minimo is not None and perilla.maximo is not None
+    if acotada and not perilla.minimo <= valor <= perilla.maximo:
+        raise ValueError(
+            f"{perilla.etiqueta}: va de {_cota(perilla.minimo)} a "
+            f"{_cota(perilla.maximo)}{perilla.unidad}"
+        )
     return valor
 
 
@@ -161,11 +161,11 @@ CONFIG_EDITABLE = {
 MATRIZ_CASOS: tuple[tuple[str, str, str], ...] = (
     ("OFF", "OFF", "La de hoy: rollback exacto."),
     ("ON", "OFF", "Pregunta «¿es para tu folio?»; «Es algo nuevo» sigue como hoy (puede trocear)."),
-    ("OFF", "ON", "Solo clientes SIN folio reciben la opción de revisión; con folio, el fallo "
-                  "original sigue."),
+    ("OFF", "ON", ("Solo clientes SIN folio reciben la opción de revisión; con folio, el fallo "
+                  "original sigue.")),
     ("ON", "ON", "Diseño completo."),
-    ("ON→OFF", "—", "Si había una pregunta en vuelo, el siguiente mensaje la descarta y se "
-                     "atiende desde cero; nada se reinterpreta."),
+    ("ON→OFF", "—", ("Si había una pregunta en vuelo, el siguiente mensaje la descarta y se "
+                     "atiende desde cero; nada se reinterpreta.")),
 )
 
 

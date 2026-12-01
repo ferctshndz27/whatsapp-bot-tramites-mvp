@@ -1,0 +1,79 @@
+# ruff: la puerta de estilo y de defectos baratos del repo. Corre en el job `lint` de GitHub Actions
+# (promote lo espera) y en la etapa «ruff» del Jenkinsfile (ci/ruff.sh); la versión está fijada en
+# requirements-dev.txt.
+#
+# Las reglas se eligieron una por una contra el código real (auditoría 2026-11-26): entra lo que
+# atrapa defectos o deja el código más claro sin pelearse con una convención deliberada del repo, y
+# cada exclusión dice por qué. Una excepción puntual va junto al código, con su razón:
+#     except Exception:  # noqa: BLE001 — el badge nunca debe tumbar una página
+# La única que va sin razón escrita es la convención de SQLModel: `Columna == True` y `!= None`
+# construyen SQL (`is True` compararía el objeto columna y daría siempre False), así que esas líneas
+# llevan `# noqa: E712` / `E711` a secas (skill backend-senior).
+# Formato (ruff format) y longitud de línea (E501) quedan para su propio cambio: reformatear el repo
+# entero no se mezcla con cambios de comportamiento.
+target-version = "py312"
+line-length = 120
+# El harness no viaja por git (operador, 2026-10-06): sus archivos, tests/test_harness.py incluido, no
+# pueden arreglarse en un commit, así que una regla que los marcara dejaría la puerta roja sin salida.
+extend-exclude = [
+  ".gemini", ".claude", ".agents", "tests/test_harness.py", "01-TOOLS", "02-DOCS", "docs", "scratch", "crm-kanban",
+]
+
+[lint]
+select = [
+  "E4", "E7", "E9", "W",  # pycodestyle sin E501 (ver arriba)
+  "F",                    # pyflakes: imports y nombres sin uso, redefiniciones
+  "I",                    # orden de imports
+  "B",                    # bugbear
+  "UP",                   # sintaxis de la versión de Python que corre (3.12)
+  "C4", "SIM", "PIE", "PERF", "FURB", "FLY", "RSE", "RUF",
+  "PT",                   # pytest
+  "DTZ",                  # datetimes sin zona: el negocio vive en America/Mexico_City y CI en UTC
+  "TRY",                  # TRY400: un logger.error dentro de except pierde el traceback
+  "BLE",                  # except Exception sin registrar el traceback ni re-lanzar
+  "S",                    # bandit
+  "ERA",                  # código comentado
+  "T20",                  # print fuera de los CLIs
+  "PLE", "PLW",
+  "LOG", "G",             # logging
+  "A",                    # nombres que tapan builtins
+  "ASYNC", "EXE", "ISC", "PGH", "ICN", "YTT", "SLOT",
+]
+ignore = [
+  # Texto en español: «», —, ¿ y compañía son a propósito.
+  "RUF001", "RUF002", "RUF003",
+  # FastAPI: `x: str = Form("")` es la convención del repo (requirements.txt explica por qué "" y no
+  # `...`); moverlo a `Annotated` es otro cambio, de estilo.
+  "B008",
+  # Los singletons perezosos del módulo (`_engine`, `_client`, `_ready`…) se asignan con `global` a
+  # propósito: no hay contenedor de dependencias (skill backend-senior).
+  "PLW0603",
+  # `class X(str, Enum)` → `StrEnum` cambia lo que devuelven str() y format() de cada miembro, y las
+  # plantillas y los f-strings los imprimen: no es un cambio de sintaxis.
+  "UP042",
+  # Estilo sin defecto detrás: mensajes largos en excepciones, `else` tras `try`, `raise` dentro de
+  # `try`, `re.I` por `re.IGNORECASE`, `dict(a=1)`.
+  "TRY003", "TRY300", "TRY301", "FURB167", "C408",
+  # Estilo de pytest que no cambia qué se prueba: `assert a and b` partido en dos, el tipo de los
+  # nombres de parametrize y los paréntesis de @pytest.fixture.
+  "PT001", "PT006", "PT018", "PT022",
+]
+
+[lint.isort]
+# `from x import (a, b as c)` en una sola sentencia, como ya se escribía; sin esto el alias sale aparte.
+combine-as-imports = true
+
+[lint.per-file-ignores]
+# En las pruebas, assert es el punto; las contraseñas son de mentira; los subprocess corren git y
+# los scripts del repo con argumentos fijos; el SQL interpola nombres de tabla de la propia prueba;
+# y los datetime sin zona imitan lo que SQLite devuelve (naive). Lo que lee el reloj de la máquina
+# (date.today(), datetime.now() sin zona) sigue vigilado: es la prueba que falla seis horas al día en CI.
+"tests/**" = ["S101", "S105", "S106", "S107", "S603", "S607", "S608", "DTZ001"]
+# Herramientas de línea de comandos: print es su salida y los subprocess tienen argumentos fijos.
+"scripts/**" = ["T201", "S603", "S607"]
+"ext-cse/**" = ["T201", "S603", "S607"]
+# El SQL de estos módulos interpola nombres de tabla y columna de constantes del código (o
+# settings.mssql_db) y pasa los valores como parámetros: no hay entrada del usuario en la cadena.
+"app/archive.py" = ["S608"]
+"app/db.py" = ["S608"]
+"app/system.py" = ["S608"]

@@ -14,17 +14,16 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
 import app.db as db
-from app import mensualidades as dom
-from app import mensualidades_captura as cap
+from app import mensualidades as dom, mensualidades_captura as cap
 from app.config import settings
 from app.main import app
 from app.models import (
+    OFICINA_TLAXCALA_ID,
     AdminAudit,
     ClienteMensualidad,
     CuentaCobranza,
     Mensualidad,
     MensualidadAsesor,
-    OFICINA_TLAXCALA_ID,
     User,
 )
 

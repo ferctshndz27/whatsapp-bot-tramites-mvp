@@ -1,0 +1,11 @@
+# Herramientas de desarrollo y de CI. NO van en la imagen de producción: el Dockerfile instala solo
+# requirements.txt. Entorno completo de desarrollo:
+#   pip install -r requirements.txt -r requirements-dev.txt
+# Las usan el job `test` y el job `lint` de GitHub Actions y la imagen de CI de Jenkins (ci/Dockerfile).
+#
+# 9.x desde la auditoría 2026-11-26: la 8.3.4 traía PYSEC-2026-1845 (manejo inseguro de tmpdir,
+# corregido en 9.0.3).
+pytest==9.2.0
+# La puerta de estilo y de defectos baratos (ruff.toml dice qué vigila y por qué). Fija: una versión
+# nueva de ruff trae reglas nuevas y pondría rojo un commit que no cambió nada.
+ruff==0.17.6

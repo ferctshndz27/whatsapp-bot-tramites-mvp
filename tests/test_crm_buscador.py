@@ -16,7 +16,9 @@ import app.db as db
 from app import crm
 from app.main import SinBusquedaEnLogs
 from app.models import Client, Direction, Message, Ticket, TicketStatus, utcnow
-from tests.test_crm import ANA, BETO, CARLA, _base, _sesion, _sse_entre_loops, _tablero  # noqa: F401
+
+# Fixtures autouse de test_crm: importarlas trae aquí la misma base (oficinas, usuarios, SSE).
+from tests.test_crm import ANA, BETO, CARLA, _base, _sse_entre_loops, _tablero  # noqa: F401
 
 RENAPO = ("Buen día. El trabajador tiene dos CURP y una duplicidad de NSS; ya corrigió sus datos "
           "ante RENAPO y necesitamos la unificación para que pueda tramitar su pensión este mes.")

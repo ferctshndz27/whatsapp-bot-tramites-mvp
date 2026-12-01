@@ -341,7 +341,7 @@ def deduce_explained(text: str) -> tuple[Service | None, Category | None, str, f
             # Un "no sé" no detiene la cadena (misma regla que la capa Claude):
             # las capas de abajo ven sinónimos aprendidos por el minero que el
             # prompt no lleva, y son gratis.
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — la cascada degrada: una capa caída cede a la siguiente
             logger.warning("Deducción con Ollama falló, sigue la cadena: %s", exc)
 
     if settings.anthropic_api_key:
@@ -360,7 +360,7 @@ def deduce_explained(text: str) -> tuple[Service | None, Category | None, str, f
             # Ambos null ya NO es veredicto final: las capas literales/fuzzy
             # ven sinónimos aprendidos por el minero que el prompt no lleva,
             # y son gratis. Antes el mensaje moría aquí en "ninguna".
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — la cascada degrada: una capa caída cede a la siguiente
             logger.warning("Deducción con Claude falló, usando keywords: %s", exc)
 
     return _deduce_keywords_explained(cleaned)
@@ -417,7 +417,7 @@ def clasificar_codigos(codigos: list[str]) -> dict[str, str]:
         return {}
     try:
         return _clasificar_codigos_ollama(codigos[:CODIGOS_MAX])
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — sin tipo el folio se crea igual y lo valida un humano
         logger.warning("Clasificación de códigos con Ollama falló, se dejan sin tipo: %s", exc)
         return {}
 
@@ -505,7 +505,7 @@ def _deduce_llm(text: str) -> tuple[Service | None, Category | None]:
 def ollama_chat(
     messages: list[dict],
     *,
-    format: dict | None = None,
+    format: dict | None = None,  # noqa: A002 — así se llama el campo en la API de Ollama
     tools: list[dict] | None = None,
     num_predict: int = 128,
     num_ctx: int | None = None,
@@ -698,7 +698,7 @@ def precalentar_prefijo() -> bool:
             num_predict=1,
             timeout=PRECALENTADO_TIMEOUT_SEGUNDOS,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — precalentar es una optimización: si falla, la consulta siguiente paga el prefijo
         logger.warning("Precalentado del prefijo del catálogo falló: %s", exc)
         return False
     finally:
@@ -1002,8 +1002,8 @@ def _menciones_sueltas(normalized: str) -> list[tuple[Service, int, int]]:
     menciones: list[tuple[Service, int, int]] = []
     for service, words in _service_terms():
         for w in {w for w in words if w}:
-            for m in re.finditer(rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])", normalized):
-                menciones.append((service, m.start(), m.end()))
+            patron = rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])"
+            menciones.extend((service, m.start(), m.end()) for m in re.finditer(patron, normalized))
 
     def _tapada(s: Service, ini: int, fin: int) -> bool:
         return any(

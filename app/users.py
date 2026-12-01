@@ -16,7 +16,6 @@ import logging
 import bcrypt
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
-from app.templating import templates
 from sqlmodel import select
 
 from app.audit import log_admin
@@ -25,6 +24,7 @@ from app.authlog import revocar_sesiones
 from app.dashboard import PASSWORD_MIN, _validate_registration
 from app.db import get_session
 from app.models import OFICINA_TLAXCALA_ID, Office, User
+from app.templating import templates
 
 logger = logging.getLogger(__name__)
 

@@ -10,77 +10,76 @@ import csv
 import io
 import logging
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
-from app.templating import templates
 from sqlalchemy import func, text
 from sqlmodel import select
 
-from app import archive
+from app import archive, credenciales
 from app.audit import log_admin
 from app.auth import alcance, is_admin, is_admin_global
 from app.config import CREDENCIALES, settings
-from app import credenciales
 from app.credenciales import CredencialIlegible, credencial
 from app.db import get_session
 from app.models import (
-    CrmColumna,
-    CrmEtapa,
-    CrmUbicacion,
-    AgentConfig,
-    InfoDoc,
+    OFICINA_TLAXCALA_ID,
     AdminAudit,
+    AgentConfig,
     Alert,
     CatalogAsesor,
     CatalogAudit,
     CatalogCategory,
     CatalogService,
+    ChatMember,
+    ChatRoom,
     Client,
-    ClientNote,
     ClienteAsesor,
     ClienteMensualidad,
-    CuentaCobranza,
-    Mensualidad,
-    MensualidadAsesor,
+    ClientNote,
     Cobro,
+    ConsentimientoCobro,
     Conversation,
+    CrmColumna,
+    CrmEtapa,
+    CrmUbicacion,
+    CuentaCobranza,
     EventoPasarela,
     Feedback,
     FollowUp,
+    InfoDoc,
     IntentoCobro,
     Invitation,
     Label,
     LoginEvent,
+    Mensualidad,
+    MensualidadAsesor,
     Message,
+    MessageReaction,
+    MessageReminder,
     NluEvent,
-    OFICINA_TLAXCALA_ID,
-    ConsentimientoCobro,
     PaymentMethod,
     PlanCobro,
     Plantilla,
     SavedReply,
     SynonymProposal,
     TeamMessage,
-    ChatRoom,
-    ChatMember,
-    MessageReaction,
-    MessageReminder,
     Ticket,
     TicketActivity,
     TicketLabel,
     User,
     WebSession,
 )
+from app.templating import templates
 from app.utils import celda_csv
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-_STARTED_AT = datetime.now(timezone.utc)
+_STARTED_AT = datetime.now(UTC)
 
 # Modelo SQLite -> tabla espejo en MSSQL
 MIRROR_TABLES = [
@@ -185,7 +184,7 @@ def mirror_status() -> list[dict]:
             for model, mssql_name in MIRROR_TABLES
         }
 
-    remote: dict[str, int | None] = {name: None for name in local}
+    remote: dict[str, int | None] = dict.fromkeys(local)
     if archive.enabled():
         try:
             with archive._get_engine().connect() as conn:
@@ -193,7 +192,7 @@ def mirror_status() -> list[dict]:
                     remote[name] = conn.execute(
                         text(f"SELECT COUNT(*) FROM {name}")  # nombres fijos de MIRROR_TABLES
                     ).scalar()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — /system muestra el espejo sin conteos en vez de caerse
             logger.warning("No se pudo consultar MSSQL para el estado del espejo: %s", exc)
 
     return [
@@ -274,7 +273,7 @@ def _backup_info() -> dict:
         latest = max(files, key=lambda f: f.stat().st_mtime, default=None)
     if latest is None:
         return {"exists": False, "age_hours": None, "stale": True}
-    age_h = (datetime.now(timezone.utc).timestamp() - latest.stat().st_mtime) / 3600
+    age_h = (datetime.now(UTC).timestamp() - latest.stat().st_mtime) / 3600
     return {"exists": True, "age_hours": round(age_h, 1), "stale": age_h > 48}
 
 
@@ -295,7 +294,7 @@ def system_view(request: Request):
         return redirect
 
     db_file = Path(settings.db_path)
-    uptime_h = (datetime.now(timezone.utc) - _STARTED_AT).total_seconds() / 3600
+    uptime_h = (datetime.now(UTC) - _STARTED_AT).total_seconds() / 3600
     info = {
         "uptime_hours": round(uptime_h, 1),
         "deploy": _deploy_info(),
@@ -411,7 +410,7 @@ def export_tickets(request: Request):
     etiquetas: dict[int, list[str]] = {}
     for tid, nombre in pares:
         etiquetas.setdefault(tid, []).append(nombre)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
     return _csv_response(
         f"solicitudes-{stamp}.csv",
         ["id", "telefono", "cliente", "categoria", "servicio", "precio", "estado",
@@ -446,7 +445,7 @@ def export_activity(request: Request):
                 Ticket.office_id,
             ).order_by(TicketActivity.created_at)
         ).all()
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
     return _csv_response(
         f"actividad-{stamp}.csv",
         ["id", "ticket_id", "colaborador", "accion", "fecha"],

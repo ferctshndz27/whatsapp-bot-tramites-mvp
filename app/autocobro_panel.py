@@ -35,7 +35,7 @@ from app.auth import alcance, is_admin
 from app.config import settings
 from app.db import get_session
 from app.dinero import MONTO_MIN_CENTAVOS, formato_monto, parse_monto
-from app.models import Client, ConsentimientoCobro, Message, PlanCobro, Direction, utcnow
+from app.models import Client, ConsentimientoCobro, Direction, Message, PlanCobro, utcnow
 from app.stripe_client import llave_secreta_configurada
 from app.templating import BUSINESS_TZ, templates
 from app.utils import mask_phone, normalize_phone

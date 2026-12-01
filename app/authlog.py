@@ -13,19 +13,18 @@ import logging
 import secrets
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from fastapi import APIRouter, Request
-from app.templating import templates
 from sqlmodel import select
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse
 
-from app.auth import is_admin
 from app.config import settings
 from app.db import get_session
 from app.models import IpGeoCache, LoginEvent, User, WebSession, utcnow
+from app.templating import templates
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +45,7 @@ USERNAME_MAX_LEN = 64
 UA_MAX_LEN = 300
 
 REASON_NO_USER = "usuario no existe"
-REASON_BAD_PASSWORD = "contraseña incorrecta"
+REASON_BAD_PASSWORD = "contraseña incorrecta"  # noqa: S105 — es el motivo que se registra, no una clave
 REASON_DISABLED = "usuario deshabilitado"
 REASON_LOCKED = "bloqueado temporalmente"
 
@@ -79,7 +78,7 @@ _resolving_lock = threading.Lock()
 
 def _as_utc(dt: datetime) -> datetime:
     # SQLite devuelve datetimes naive; en la app siempre son UTC.
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def client_ip(request) -> str | None:
@@ -375,8 +374,7 @@ async def session_activity_middleware(request: Request, call_next):
             try:
                 vigente = sesion_vigente(user, sid)
             except Exception:
-                logger.error("No se pudo verificar la sesión de %s; se niega el request", user,
-                             exc_info=True)
+                logger.exception("No se pudo verificar la sesión de %s; se niega el request", user)
                 return PlainTextResponse("Servicio no disponible, intenta de nuevo.",
                                          status_code=503)
             if not vigente:
@@ -481,7 +479,7 @@ def export_logins(request: Request):
         if quienes is not None:
             consulta = consulta.where(LoginEvent.username.in_(sorted(quienes)))
         events = session.exec(consulta.order_by(LoginEvent.created_at)).all()
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
     return _csv_response(
         f"accesos-{stamp}.csv",
         ["id", "fecha_utc", "usuario", "resultado", "motivo", "ip", "ubicacion",

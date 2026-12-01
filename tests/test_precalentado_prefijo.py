@@ -119,7 +119,7 @@ def test_un_cambio_del_catalogo_avisa_y_una_lectura_no(monkeypatch):
     desde la parrilla, el Estudio o una aprobación en /unmatched llegan por el
     mismo camino, y una lectura normal no cuesta nada."""
     avisos: list[str] = []
-    monkeypatch.setattr(nlu, "precalentar_en_segundo_plano", lambda motivo: avisos.append(motivo))
+    monkeypatch.setattr(nlu, "precalentar_en_segundo_plano", avisos.append)
     _ = catalog.categories  # primera lectura de esta prueba: catálogo recién sembrado
     avisos.clear()
 
@@ -174,7 +174,7 @@ def test_el_arranque_lanza_el_precalentado(monkeypatch):
     monkeypatch.setattr(main.archive, "backfill", lambda: None)
     monkeypatch.setattr(main.activity, "backfill_closed_tickets", lambda: None)
     monkeypatch.setattr(main, "_aplicar_eventos_pendientes", lambda: None)
-    monkeypatch.setattr(nlu, "precalentar_en_segundo_plano", lambda motivo: motivos.append(motivo))
+    monkeypatch.setattr(nlu, "precalentar_en_segundo_plano", motivos.append)
 
     main.on_startup()
 

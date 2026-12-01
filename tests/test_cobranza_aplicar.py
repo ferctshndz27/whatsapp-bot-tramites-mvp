@@ -6,6 +6,7 @@ Cada prueba nombra el bug del diseño (§9.20-31) que previene.
 import json
 from uuid import uuid4
 
+import pytest
 from sqlmodel import Session, select
 
 import app.cobranza as cobranza
@@ -524,3 +525,26 @@ def test_53_rechazo_definitivo_de_stripe_suelta_el_candado():
         fila = s.get(Cobro, c.id)
         assert fila.llave_cobro_vivo is None       # el candado se libera
         assert "url_invalid" in (fila.estado_motivo or "")
+
+
+# --- Invariantes que eran assert: `python -O` los borraba ----------------------
+
+
+def test_un_intento_de_un_cobro_sin_id_falla_en_vez_de_compartir_clave():
+    """El intento se escribe ANTES de llamar a Stripe y su clave de idempotencia
+    lleva cobro.id. Un cobro sin id (sin flush, o fuera de la sesión) daría
+    `cobro:None:1`, la misma clave para cualquier otro cobro en su caso: la red
+    contra el doble cargo dejaría de distinguir un cobro de otro. Era un assert,
+    que `python -O` quita; ahora es un error que no se apaga."""
+    sin_guardar = Cobro(phone="5215511112222", concepto="CURP", monto_centavos=125000,
+                        estado="borrador", token_verificacion=uuid4().hex, creado_por="ana")
+    with Session(db.engine) as s, pytest.raises(ValueError, match="flush"):
+        cobranza.nuevo_intento(s, sin_guardar, creado_por="ana")
+
+
+def test_recomputar_un_cobro_que_no_existe_dice_cual():
+    """Sin la guarda, el replay moría en un AttributeError sobre None que no dice
+    qué cobro faltaba. Era un assert (`python -O` lo quita); ahora es LookupError
+    con el id."""
+    with Session(db.engine) as s, pytest.raises(LookupError, match="cobro 999999 no existe"):
+        cobranza.recomputar_estado(s, 999999)

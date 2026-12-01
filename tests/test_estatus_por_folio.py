@@ -17,7 +17,6 @@ import json
 import re
 
 import pytest
-from sqlmodel import select
 
 import app.db as db
 from app.config import settings

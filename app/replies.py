@@ -54,7 +54,7 @@ def crear_respuesta(session, username: str, titulo, texto) -> SavedReply:
     los campos del diálogo ya traen maxlength y solo una petición fabricada
     llega aquí con más."""
     if not isinstance(titulo, str) or not isinstance(texto, str):
-        raise ValueError("Título y texto son obligatorios.")
+        raise ValueError("Título y texto son obligatorios.")  # noqa: TRY004 — dato de formulario; se muestra
     titulo, texto = titulo.strip()[:MAX_TITULO], texto.strip()[:MAX_TEXTO]
     if not titulo or not texto:
         raise ValueError("Título y texto son obligatorios.")

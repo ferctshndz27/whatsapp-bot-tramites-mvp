@@ -11,8 +11,7 @@ import pytest
 from sqlmodel import select
 
 import app.db as db
-from app import alta_manual_barrido as barrido
-from app import messaging
+from app import alta_manual_barrido as barrido, messaging
 from app.alta_manual_barrido import MAX_INTENTOS, avisar_una_vez
 from app.config import settings
 from app.folio_manual import crear_folio_manual

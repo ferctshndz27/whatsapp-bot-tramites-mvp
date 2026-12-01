@@ -16,13 +16,12 @@ noticia.
 """
 
 import logging
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta
 
 from sqlalchemy import and_, func, or_
 from sqlmodel import Session, select
 
-from app.cobranza import ESTADOS_VIVOS
-from app.cobranza import naive_utc as _naive
+from app.cobranza import ESTADOS_VIVOS, naive_utc as _naive
 from app.dinero import formato_monto
 from app.models import (
     Cobro,
@@ -63,7 +62,7 @@ CONFIRMADO_SIN_STRIPE_HORAS = 48
 VENTANA_TRANSITORIA_DIAS = 7
 # Estados donde un monto por arriba de lo cotizado todavía puede llegarle al
 # cliente o ya le llegó. Cancelado, expirado y reembolsado no le costaron nada.
-ESTADOS_COBRABLES = tuple(sorted(ESTADOS_VIVOS)) + ("pagado",)
+ESTADOS_COBRABLES = (*sorted(ESTADOS_VIVOS), "pagado")
 
 
 def _sin_ficha_vigente(ahora_naive):
@@ -121,9 +120,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
             disparadas.append((
                 "cobro:sin-eventos", "critical",
                 "El webhook de Stripe no responde",
-                f"Hay {vivos} cobro(s) esperando pago y no llegó NINGÚN evento de "
+                (f"Hay {vivos} cobro(s) esperando pago y no llegó NINGÚN evento de "
                 f"Stripe en {SIN_EVENTOS_HORAS} h. Revisa que el endpoint siga dado "
-                "de alta y que STRIPE_WEBHOOK_SECRET sea el del modo correcto.",
+                "de alta y que STRIPE_WEBHOOK_SECRET sea el del modo correcto."),
                 float(vivos),
             ))
 
@@ -143,11 +142,11 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:atascado", "warn",
             "Un cobro no se mueve pese a la reconciliación",
-            f"{atascados} cobro(s) llevan más de {ATASCADO_HORAS} h sin cambiar aunque el "
+            (f"{atascados} cobro(s) llevan más de {ATASCADO_HORAS} h sin cambiar aunque el "
             "barrido nocturno los consulta contra Stripe. Junto con la alerta de arriba dice "
             "de qué lado está el problema: si tampoco llegan eventos, sospecha del endpoint; "
             "si llegan, es ESE cobro — búscalo en el panel de Stripe. Y si el barrido no "
-            "obtiene respuesta, lo dice el log del cron ('Reconciliación sin respuesta').",
+            "obtiene respuesta, lo dice el log del cron ('Reconciliación sin respuesta')."),
             float(atascados),
         ))
 
@@ -160,9 +159,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:eventos-sin-procesar", "warn",
             "Eventos de Stripe sin procesar",
-            f"{atorados} evento(s) llevan más de {EVENTO_ATORADO_HORAS} h sin "
+            (f"{atorados} evento(s) llevan más de {EVENTO_ATORADO_HORAS} h sin "
             "aplicarse. El barrido nocturno los reintenta; si no bajan, el "
-            "aplicador está fallando.",
+            "aplicador está fallando."),
             float(atorados),
         ))
 
@@ -175,9 +174,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:intentos-huerfanos", "warn",
             "Llamadas a Stripe sin respuesta confirmada",
-            f"{huerfanos} intento(s) llevan más de {INTENTO_HUERFANO_MINUTOS} min "
+            (f"{huerfanos} intento(s) llevan más de {INTENTO_HUERFANO_MINUTOS} min "
             "sin saber si Stripe creó el cobro. El barrido los resuelve con la "
-            "misma clave de idempotencia; NO generes otro link mientras tanto.",
+            "misma clave de idempotencia; NO generes otro link mientras tanto."),
             float(huerfanos),
         ))
 
@@ -189,10 +188,10 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:intento-irresoluble", "critical",
             "Cobro en limbo: requiere revisión manual",
-            f"{irresolubles} intento(s) no se resolvieron tras "
+            (f"{irresolubles} intento(s) no se resolvieron tras "
             f"{INTENTO_IRRESOLUBLE_REINTENTOS} barridos. Búscalos en el dashboard "
             "de Stripe por metadata antes de generar nada nuevo: crear a ciegas "
-            "es exactamente el cobro duplicado.",
+            "es exactamente el cobro duplicado."),
             float(irresolubles),
         ))
 
@@ -207,16 +206,16 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
     ).first()
     if reciente is not None:
         desfase = abs(
-            reciente.recibido_at.replace(tzinfo=timezone.utc).timestamp()
+            reciente.recibido_at.replace(tzinfo=UTC).timestamp()
             - reciente.stripe_created
         )
         if desfase > DESFASE_RELOJ_SEGUNDOS:
             disparadas.append((
                 "cobro:desfase-reloj", "critical",
                 "El reloj del servidor está desfasado",
-                f"El último evento llegó con {int(desfase)} s de diferencia contra "
+                (f"El último evento llegó con {int(desfase)} s de diferencia contra "
                 "el reloj de Stripe. Pasando de 300 s la verificación de firma "
-                "rechaza TODOS los webhooks. Corre `timedatectl set-ntp true`.",
+                "rechaza TODOS los webhooks. Corre `timedatectl set-ntp true`."),
                 float(int(desfase)),
             ))
 
@@ -239,9 +238,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:doble-pago", "critical",
             "Segundo pago sobre un cobro ya pagado",
-            f"{dobles} evento(s) de pago cayeron sobre cobros ya pagados con otro "
+            (f"{dobles} evento(s) de pago cayeron sobre cobros ya pagados con otro "
             "instrumento. Es un cargo doble al cliente: revisa y reembolsa desde "
-            "el dashboard de Stripe.",
+            "el dashboard de Stripe."),
             float(dobles),
         ))
 
@@ -257,10 +256,10 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:monto-distinto", "warn",
             "Pagos con monto distinto al solicitado",
-            f"{len(distintos)} cobro(s) se pagaron con un monto distinto. Ej. folio "
+            (f"{len(distintos)} cobro(s) se pagaron con un monto distinto. Ej. folio "
             f"{ejemplo.ticket_id or 's/folio'}: se pidió "
             f"{formato_monto(ejemplo.monto_centavos, ejemplo.moneda)} y se cobró "
-            f"{formato_monto(ejemplo.monto_pagado_centavos or 0, ejemplo.moneda_pagada or ejemplo.moneda)}.",
+            f"{formato_monto(ejemplo.monto_pagado_centavos or 0, ejemplo.moneda_pagada or ejemplo.moneda)}."),
             float(len(distintos)),
         ))
 
@@ -286,8 +285,8 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:pago-tras-cierre", "warn",
             "Pagos que entraron con el folio ya cerrado",
-            f"{tras_cierre} cobro(s) se pagaron sobre folios cerrados y el cliente "
-            "no ha recibido aviso. Revisa si hay que reabrir el trámite.",
+            (f"{tras_cierre} cobro(s) se pagaron sobre folios cerrados y el cliente "
+            "no ha recibido aviso. Revisa si hay que reabrir el trámite."),
             float(tras_cierre),
         ))
 
@@ -298,9 +297,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:cancelacion-pendiente", "warn",
             "Cancelaciones que Stripe no confirmó",
-            f"{pendientes_cancelar} cobro(s) siguen con un instrumento cobrable "
+            (f"{pendientes_cancelar} cobro(s) siguen con un instrumento cobrable "
             "vivo porque Stripe no confirmó la cancelación. El barrido reintenta "
-            "cada noche; el candado no se libera hasta que confirme.",
+            "cada noche; el candado no se libera hasta que confirme."),
             float(pendientes_cancelar),
         ))
 
@@ -313,9 +312,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:modo-no-coincide", "warn",
             "Eventos de Stripe del modo equivocado",
-            f"{modo} evento(s) llegaron en un modo distinto al de la llave "
+            (f"{modo} evento(s) llegaron en un modo distinto al de la llave "
             "configurada y se ignoraron. Revisa que no haya un endpoint de prueba "
-            "apuntando a producción.",
+            "apuntando a producción."),
             float(modo),
         ))
 
@@ -325,8 +324,8 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:disputa", "critical",
             "Cargos disputados por el cliente",
-            f"{disputados} cobro(s) tienen una disputa abierta. Stripe da un plazo "
-            "corto para mandar evidencia; pasado eso el dinero se pierde.",
+            (f"{disputados} cobro(s) tienen una disputa abierta. Stripe da un plazo "
+            "corto para mandar evidencia; pasado eso el dinero se pierde."),
             float(disputados),
         ))
 
@@ -340,9 +339,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:confirmado-sin-stripe", "warn",
             "Confirmados por asesor que Stripe nunca confirmó",
-            f"{adelantados} cobro(s) llevan más de {CONFIRMADO_SIN_STRIPE_HORAS} h "
+            (f"{adelantados} cobro(s) llevan más de {CONFIRMADO_SIN_STRIPE_HORAS} h "
             "marcados como confirmados por un asesor sin que Stripe registre el "
-            "pago. Coteja la referencia del recibo contra el estado de cuenta.",
+            "pago. Coteja la referencia del recibo contra el estado de cuenta."),
             float(adelantados),
         ))
 
@@ -355,8 +354,8 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:evento-huerfano", "warn",
             "Eventos de Stripe sin cobro que los reclame",
-            f"{huerfanos_evt} evento(s) no resolvieron a ningún cobro local. "
-            "Nada se perdió (siguen en el ledger), pero revisa si falta una fila.",
+            (f"{huerfanos_evt} evento(s) no resolvieron a ningún cobro local. "
+            "Nada se perdió (siguen en el ledger), pero revisa si falta una fila."),
             float(huerfanos_evt),
         ))
 
@@ -388,14 +387,14 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:monto-sobre-cotizado", "warn",
             "Cobros por arriba de lo que se le cotizó al cliente",
-            f"{len(sobre_cotizado)} cobro(s) de los últimos {VENTANA_TRANSITORIA_DIAS} "
+            (f"{len(sobre_cotizado)} cobro(s) de los últimos {VENTANA_TRANSITORIA_DIAS} "
             f"días piden más de lo cotizado. El peor, folio "
             f"{peor.ticket_id or 's/folio'}: por WhatsApp se le dijo "
             f"{formato_monto(cotizado, peor.moneda)} y el link pide "
             f"{formato_monto(peor.monto_centavos, peor.moneda)} "
             f"({formato_monto(peor.monto_centavos - cotizado, peor.moneda)} de más). "
             "Si el trámite se encareció, avísale ANTES de que pague: los "
-            "términos del sitio prometen la cotización por adelantado.",
+            "términos del sitio prometen la cotización por adelantado."),
             float(len(sobre_cotizado)),
         ))
 
@@ -418,10 +417,10 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:pago-parcial", "warn",
             "Transferencia SPEI parcial",
-            f"{len(parciales)} cobro(s) tienen dinero recibido sin completar. Ej. "
+            (f"{len(parciales)} cobro(s) tienen dinero recibido sin completar. Ej. "
             f"cobro #{ej.id}: {formato_monto(ej.monto_pagado_centavos or 0, ej.moneda)} "
             f"de {formato_monto(ej.monto_centavos, ej.moneda)}. El cliente debe "
-            "transferir el resto con la MISMA referencia.",
+            "transferir el resto con la MISMA referencia."),
             float(len(parciales)),
         ))
 
@@ -434,9 +433,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:disputa-perdida", "critical",
             "Disputa PERDIDA",
-            f"{perdidas} disputa(s) perdidas en {VENTANA_TRANSITORIA_DIAS} días: "
+            (f"{perdidas} disputa(s) perdidas en {VENTANA_TRANSITORIA_DIAS} días: "
             "el dinero se devolvió al cliente y Stripe cobró la penalización. "
-            "Revisa el folio y decide si se recobra por otro medio.",
+            "Revisa el folio y decide si se recobra por otro medio."),
             float(perdidas),
         ))
 
@@ -450,9 +449,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:pago-tardio", "warn",
             "Pago sobre cobro terminal",
-            f"{tardios} cobro(s) se pagaron estando vencidos/cancelados/fallidos. "
+            (f"{tardios} cobro(s) se pagaron estando vencidos/cancelados/fallidos. "
             "El dinero se aceptó y quedó marcado con discrepancia: verifica que "
-            "el trámite siga siendo procedente.",
+            "el trámite siga siendo procedente."),
             float(tardios),
         ))
 
@@ -466,9 +465,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:candado-en-conflicto", "warn",
             "Cobros vivos sin candado",
-            f"{sin_candado} cobro(s) pendientes no tienen candado de instrumento "
+            (f"{sin_candado} cobro(s) pendientes no tienen candado de instrumento "
             "vivo (choque en el replay). Mientras tanto se puede generar un "
-            "duplicado: resuélvelos antes de cobrar de nuevo a esos clientes.",
+            "duplicado: resuélvelos antes de cobrar de nuevo a esos clientes."),
             float(sin_candado),
         ))
 
@@ -482,9 +481,9 @@ def reglas_cobranza(session: Session) -> list[tuple[str, str, str, str, float | 
         disparadas.append((
             "cobro:metadata-no-coincide", "warn",
             "Eventos con metadata que no coincide",
-            f"{meta_mal} evento(s) traían un token de verificación distinto al "
+            (f"{meta_mal} evento(s) traían un token de verificación distinto al "
             "del cobro que reclamaban y se ignoraron. Si restauraste un "
-            "respaldo, esos pagos requieren conciliación manual.",
+            "respaldo, esos pagos requieren conciliación manual."),
             float(meta_mal),
         ))
 

@@ -30,7 +30,7 @@ repetiría N veces. Si algún día hay más de un worker, esto pasa a un job ún
 import asyncio
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, update
 from sqlmodel import Session, select
@@ -72,7 +72,7 @@ def pregunta_numero(mensajes: int, archivos: int) -> str:
 def _naive_utc(valor: datetime) -> datetime:
     """SQLite devuelve datetimes naive y `utcnow()` es aware: se comparan ambos como naive-UTC."""
     if valor.tzinfo is not None:
-        return valor.astimezone(timezone.utc).replace(tzinfo=None)
+        return valor.astimezone(UTC).replace(tzinfo=None)
     return valor
 
 

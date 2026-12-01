@@ -74,7 +74,9 @@ un asesor humano que ya está atendiendo).
 ## Correr los tests
 
 ```bash
+pip install -r requirements-dev.txt   # pytest y ruff; no entran a la imagen de producción
 pytest
+ci/ruff.sh                            # el mismo lint que CI exige antes de publicar
 ```
 
 ## Fuera de alcance a propósito

@@ -9,20 +9,19 @@ import logging
 
 from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import RedirectResponse
-from app.templating import templates
 from sqlmodel import or_, select
 
 from app import asignacion, cartera
 from app.audit import log_admin
 from app.auth import alcance, is_admin
-from app.db import get_session
 from app.codigos import EMAIL_RE
+from app.db import get_session
 from app.models import Client, ClientNote, Ticket, TicketStatus, User, utcnow
+from app.templating import templates
+from app.utils import mask_phone, normalize_phone, ruta_interna
 
 # El select de la ficha en client.html ofrece exactamente estos valores.
 _ORIGENES = {"meta", "twilio", "referido", "manual"}
-from app.utils import ruta_interna
-from app.utils import mask_phone, normalize_phone
 
 logger = logging.getLogger(__name__)
 
@@ -383,7 +382,7 @@ def client_profile(
     with get_session() as session:
         client = _cliente_visible(session, phone, user)
         if client is None:
-            # return RedirectResponse("/inbox", status_code=303)  # Bandeja apagada
+            # Bandeja apagada: se vuelve al inicio (encendida, esto iba a /inbox).
             return RedirectResponse("/", status_code=303)
         tickets = session.exec(
             select(Ticket).where(Ticket.phone == phone).order_by(Ticket.created_at.desc())
@@ -571,7 +570,7 @@ def add_client_note(request: Request, phone: str, body: str = Form("")):
     cleaned = body.strip()
     with get_session() as session:
         if _cliente_visible(session, phone, user) is None:
-            # return RedirectResponse("/inbox", status_code=303)  # Bandeja apagada
+            # Bandeja apagada: se vuelve al inicio (encendida, esto iba a /inbox).
             return RedirectResponse("/", status_code=303)
         if cleaned:
             session.add(ClientNote(phone=phone, author=user, body=cleaned[:2000]))

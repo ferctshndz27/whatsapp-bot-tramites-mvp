@@ -1,8 +1,6 @@
 """Ollama local en el VPS (2026-09-22): el cupo de generaciones es perilla del
 .env (barandal 1-8) y el servicio `ollama` del compose es opcional, acotado en
 memoria, relevantable y solo accesible por loopback."""
-import importlib
-import os
 from pathlib import Path
 
 import yaml
@@ -29,7 +27,7 @@ def test_cupo_default_cuatro_y_barandal_uno_a_ocho(monkeypatch):
 
 def test_nlu_toma_el_cupo_de_settings():
     from app import nlu
-    assert nlu.OLLAMA_CONCURRENCIA == config.settings.ollama_concurrencia
+    assert config.settings.ollama_concurrencia == nlu.OLLAMA_CONCURRENCIA
     # El semáforo se construye con ese número (BoundedSemaphore expone _value).
     assert nlu._CUPO_OLLAMA._value == nlu.OLLAMA_CONCURRENCIA
 

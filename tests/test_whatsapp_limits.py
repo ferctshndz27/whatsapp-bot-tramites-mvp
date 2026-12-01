@@ -198,7 +198,7 @@ def test_titulo_recortado_conserva_el_nombre_completo_en_la_descripcion(catalogo
             rows = _filas(cat.id, page)
             built = _filas_construidas(body, rows)
 
-            for (_, nombre), fila in zip(rows, built):
+            for (_, nombre), fila in zip(rows, built, strict=True):
                 if len(nombre) > LIST_TITLE_MAX:
                     # El día que alguien meta un nombre de más de 72 chars el
                     # nombre completo dejaría de caber en la descripción.
@@ -242,7 +242,7 @@ def test_titulos_que_colisionan_al_recortar_se_desambiguan_por_descripcion(catal
     # para distinguirlos dentro de 24 chars —una mejora de UX— ponía la prueba
     # en rojo. Queda como registro; el invariante que importa es el de arriba
     # (si colisionan, la descripción los distingue), no que colisionen.
-    print(f"\ncategorías con títulos que colisionan al recortar: {sorted(colisionan)}")
+    print(f"\ncategorías con títulos que colisionan al recortar: {sorted(colisionan)}")  # noqa: T201 — el registro (pytest -s)
 
 
 @pytest.mark.parametrize(
@@ -262,7 +262,7 @@ def test_nombres_largos_reales_llegan_completos_al_cliente(catalogo_real, nombre
             body = catalog.format_service_menu(cat.id, page)
             rows = _filas(cat.id, page)
             built = _filas_construidas(body, rows)
-            for (_, titulo), fila in zip(rows, built):
+            for (_, titulo), fila in zip(rows, built, strict=True):
                 if titulo != nombre:
                     continue
                 encontrado = True
@@ -371,7 +371,7 @@ def test_ninguna_pagina_pierde_ni_duplica_servicios_del_catalogo(catalogo_real):
         assert [t for _, t in vistos] == [s.name for s in cat.services]
         # El id de la fila y el índice del catálogo no pueden desincronizarse:
         # es el número que el cliente teclea y con el que se abre el ticket.
-        for idx, (_, titulo) in zip(indices, vistos):
+        for idx, (_, titulo) in zip(indices, vistos, strict=True):
             assert catalog.service_by_index(cat.id, idx).name == titulo
 
 

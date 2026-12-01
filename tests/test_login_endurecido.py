@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from types import SimpleNamespace
 
 import bcrypt
@@ -38,7 +37,7 @@ import app.db as db
 from app import authlog
 from app.config import settings
 from app.db import get_session
-from app.models import AdminAudit, Invitation, LoginEvent, User, utcnow
+from app.models import AdminAudit, Invitation, LoginEvent, User
 
 CLAVE = "clave-de-prueba-1234"
 IP_A, IP_B = "203.0.113.10", "203.0.113.20"  # rango de documentación, nunca real
@@ -315,5 +314,5 @@ def test_un_username_con_saltos_de_linea_no_parte_la_linea_de_log(caplog):
         _login("jefa\r\nWARNING inventado", "mala")
     lineas = [r.getMessage() for r in caplog.records if "Login fallido" in r.getMessage()]
     assert lineas, "no se registró el fallo"
-    assert all("\n" not in l and "\r" not in l for l in lineas), lineas
+    assert all("\n" not in linea and "\r" not in linea for linea in lineas), lineas
     assert "\\r\\n" in lineas[0], "el CRLF no quedó escapado (repr)"
