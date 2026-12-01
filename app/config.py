@@ -201,6 +201,9 @@ class Settings:
         # bajo los términos v1, así que nace APAGADO. Se enciende con AUTOCOBRO_PANEL=1 cuando un
         # abogado los haya revisado (spec autocobranza §9). Apagado, sus rutas contestan 404.
         self.autocobro_panel = os.environ.get("AUTOCOBRO_PANEL", "") == "1"
+        # Motor del autocobro (app/autocobro_motor.py): mueve dinero sin el cliente presente, así que
+        # nace APAGADO. Se enciende con AUTOCOBRO_MOTOR=1 cuando la plantilla de aviso esté aprobada.
+        self.autocobro_motor = os.environ.get("AUTOCOBRO_MOTOR", "") == "1"
         # Tope defensivo: un dedazo del asesor no debe poder cobrar $1,000,000.
         self.cobro_monto_maximo_centavos = int(
             os.environ.get("COBRO_MONTO_MAXIMO_CENTAVOS", "10000000")
