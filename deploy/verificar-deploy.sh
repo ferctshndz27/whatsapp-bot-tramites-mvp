@@ -3,8 +3,8 @@
 # SC2015 («A && B || C no es if/else»): aquí cada `prueba && ok … || fallo …` es a propósito. ok, aviso
 # y fallo solo imprimen y siempre devuelven 0, así que C nunca corre con A verdadera. (CI: ci/shellcheck.sh)
 # Verificación de un deploy en el VPS, en tres fases, con un veredicto por paso.
-# NO despliega: eso lo hace el cron con pull-deploy.sh. Esto mira antes, espera
-# durante y comprueba después, y termina en 1 si algún paso quedó en ❌.
+# NO despliega: eso lo hace pull-deploy.sh (lo llama deploy/entrada-jenkins.sh cuando Jenkins lo pide, o
+# un cron). Esto mira antes, espera durante y comprueba después, y termina en 1 si algún paso quedó en ❌.
 #
 #   deploy/verificar-deploy.sh antes                 estado + respaldo de la base
 #   deploy/verificar-deploy.sh durante <sha>         espera a que ese commit sirva
